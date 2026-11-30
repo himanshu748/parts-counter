@@ -1,12 +1,15 @@
 """Resolve approved routes and reserve the exact items in one Relate transaction."""
 
-from contextlib import closing
+import os
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from shutil import copyfile
+from tempfile import NamedTemporaryFile
 
 import relate
 
+from . import catalog
 from .seed import FIXTURE, ROOT
 
 WORKING_DB = ROOT / ".local" / "counter.rl"
@@ -71,6 +74,7 @@ class Decision:
     name: str
     status: str
     route: Route | None = None
+    note: str = ""
 
 
 def working_db(path: Path = WORKING_DB) -> Path:
@@ -81,7 +85,12 @@ def working_db(path: Path = WORKING_DB) -> Path:
         raise ValueError("Use a .rl working-copy path.")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        copyfile(FIXTURE, path)
+        with NamedTemporaryFile(dir=path.parent) as initial:
+            copyfile(FIXTURE, initial.name)
+            try:
+                os.link(initial.name, path)
+            except FileExistsError:
+                pass
     return path
 
 
@@ -138,6 +147,14 @@ def _check(db: relate.Connection, kit: str) -> Decision:
     if not names:
         raise UnknownKit(f"No such kit: {kit}")
     choices = _routes(db, kit)
+    checked_out = list(db.execute(
+        "MATCH (r:Reservation)-[:FOR_KIT]->(:Kit {id: $kit}) RETURN r.id AS loan", {"kit": kit},
+    ))
+    if checked_out:
+        return Decision(
+            kit, names[0]["name"], "not-ready", choices[0] if choices else None,
+            f"Kit already checked out under {checked_out[0]['loan']}.",
+        )
     if not choices:
         return Decision(kit, names[0]["name"], "unknown")
     selected = choices[0]
@@ -155,23 +172,90 @@ def _hold(db: relate.Connection, loan: str, item: str) -> None:
         raise NotReady(f"Could not reserve {item}. No items were reserved.")
 
 
-def reserve(path: Path, kit: str) -> tuple[str, Decision]:
-    path = working_db(path)
-    with closing(relate.connect(str(path))) as db:
+@contextmanager
+def transaction(path: Path):
+    with closing(relate.connect(str(working_db(path)))) as db:
         db.autocommit = False
         try:
-            result = _check(db, kit)
-            if result.status != "ready" or result.route is None:
-                raise NotReady(f"{kit}: {result.status}. No items were reserved.")
-            loan = f"loan-{kit}"
-            db.execute(
-                "MATCH (k:Kit {id: $kit}) CREATE (:Reservation {id: $loan})-[:FOR_KIT]->(k)",
-                {"kit": kit, "loan": loan},
-            )
-            for item in result.route.items:
-                _hold(db, loan, item)
+            yield db
             db.commit()
         except Exception:
             db.rollback()
             raise
+
+
+def reserve(path: Path, kit: str) -> tuple[str, Decision]:
+    with transaction(path) as db:
+        result = _check(db, kit)
+        if result.status != "ready" or result.route is None:
+            raise NotReady(f"{kit}: {result.status}. No items were reserved.")
+        loan = f"loan-{kit}"
+        if list(db.execute("MATCH (r:Reservation {id: $loan}) RETURN r.id", {"loan": loan})):
+            raise NotReady(f"Reservation {loan} already exists. No items were reserved.")
+        db.execute(
+            "MATCH (k:Kit {id: $kit}) CREATE (:Reservation {id: $loan})-[:FOR_KIT]->(k)",
+            {"kit": kit, "loan": loan},
+        )
+        for item in result.route.items:
+            _hold(db, loan, item)
     return loan, result
+
+
+def export_catalog(path: Path):
+    with closing(relate.connect(str(path), read_only=True)) as db:
+        return catalog.snapshot(db)
+
+
+def import_catalog(path: Path, data):
+    clean = catalog.validate(data)
+    with transaction(path) as db:
+        db.execute("MATCH (n) DETACH DELETE n")
+        catalog.write(db, clean)
+
+
+def _upsert(db, label, node, links):
+    ident = node["id"]
+    snapshot = catalog.snapshot(db)
+    snapshot[label] = [old for old in snapshot[label] if old["id"] != ident] + [node]
+    for kind, (left, _) in catalog.LINK_TYPES.items():
+        if left == label:
+            snapshot["links"][kind] = [
+                pair for pair in snapshot["links"][kind] if pair[0] != ident
+            ] + links.get(kind, [])
+    catalog.validate(snapshot)
+    db.execute(f"MATCH (n:{label} {{id: $id}}) DETACH DELETE n", {"id": ident})
+    catalog.write(db, {label: [node], "links": links})
+
+
+def save_approval(path: Path, approval: str, part: str, host: str, capability: str,
+                  adapter: str, evidence: str, summary: str) -> None:
+    node = {
+        "id": approval, "route": "adapter" if adapter else "direct",
+        "evidence": evidence, "summary": summary,
+    }
+    links = {
+        "FOR_PART": [[approval, part]],
+        "FOR_HOST": [[approval, host]],
+        "PROVIDES": [[approval, capability]],
+        "NEEDS_ADAPTER": [[approval, adapter]] if adapter else [],
+    }
+    with transaction(path) as db:
+        _upsert(db, "Approval", node, links)
+
+
+def save_hold(path: Path, loan: str, items: list[str]) -> None:
+    with transaction(path) as db:
+        if list(db.execute(
+            "MATCH (:Reservation {id: $loan})-[:FOR_KIT]->(k:Kit) RETURN k.id", {"loan": loan},
+        )):
+            raise NotReady("Return this checked-out kit first. Only manual holds can be edited.")
+        _upsert(db, "Reservation", {"id": loan}, {"HOLDS": [[loan, item] for item in items]})
+
+
+def return_loan(path: Path, loan: str) -> None:
+    with transaction(path) as db:
+        if not list(db.execute(
+            "MATCH (r:Reservation {id: $loan}) RETURN r.id", {"loan": loan},
+        )):
+            raise NotReady(f"No such reservation: {loan}")
+        db.execute("MATCH (r:Reservation {id: $loan}) DETACH DELETE r", {"loan": loan})
