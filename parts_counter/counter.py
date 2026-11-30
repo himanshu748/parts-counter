@@ -5,7 +5,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from shutil import copyfile
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 
 import relate
 
@@ -85,10 +85,11 @@ def working_db(path: Path = WORKING_DB) -> Path:
         raise ValueError("Use a .rl working-copy path.")
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        with NamedTemporaryFile(dir=path.parent) as initial:
-            copyfile(FIXTURE, initial.name)
+        with TemporaryDirectory(dir=path.parent) as folder:
+            initial = Path(folder) / "initial.rl"
+            copyfile(FIXTURE, initial)
             try:
-                os.link(initial.name, path)
+                os.link(initial, path)
             except FileExistsError:
                 pass
     return path

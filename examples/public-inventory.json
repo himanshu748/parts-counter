@@ -1,0 +1,15 @@
+{
+  "Kit": [{"id": "book-digitization", "name": "Book digitization checkout example"}],
+  "Model": [
+    {"id": "local-host", "name": "Example local digitization workstation", "role": "host"},
+    {"id": "sv600", "name": "Fujitsu ScanSnap SV600", "role": "capture"}
+  ],
+  "Capability": [{"id": "open-book-scan", "name": "Open-book scan to the checkout workstation"}],
+  "Item": [{"id": "example-sv600-1"}],
+  "links": {
+    "HAS_HOST": [["book-digitization", "local-host"]],
+    "REQUIRES": [["book-digitization", "open-book-scan"]],
+    "STOCKED_WITH": [["book-digitization", "example-sv600-1"]],
+    "INSTANCE_OF": [["example-sv600-1", "sv600"]]
+  }
+}
