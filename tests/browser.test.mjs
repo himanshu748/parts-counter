@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { initSync, RelateDb } from '@relate/relate-wasm';
+import { desk } from '../browser/desk.js';
+
+const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+initSync({ module: await readFile(new URL(import.meta.resolve('@relate/relate-wasm/relate_bg.wasm'))) });
+const sample = JSON.parse(await read('fixtures/catalog.json'));
+const queries = Object.fromEntries(await Promise.all(['approvals', 'adapters', 'contention'].map(async (k) =>
+  [k, await read(`parts_counter/queries/${k}.cypher`)])));
+
+function fixture() {
+  const db = new RelateDb();
+  const counter = desk(db, queries);
+  counter.replace(sample);
+  return { db, counter };
+}
+
+test('Relate WASM reproduces the four checked-in outcomes and cross-kit contention', () => {
+  const { db, counter } = fixture();
+  try {
+    assert.equal(counter.check('DIRECT').route.route, 'direct');
+    assert.equal(counter.check('ADAPTER').route.route, 'adapter');
+    assert.equal(counter.check('HELD').status, 'not-ready');
+    assert.equal(counter.check('UNKNOWN').status, 'unknown');
+    assert.equal(counter.check('ANNEX').status, 'ready');
+    const loan = counter.checkout('ADAPTER');
+    assert.deepEqual(counter.snapshot().links.HOLDS.filter(([id]) => id === loan), [[loan, 'A-02'], [loan, 'H-02']]);
+    assert.equal(counter.check('ANNEX').status, 'not-ready');
+    assert.equal(counter.check('ANNEX').sharing[0].held_by, loan);
+    assert.throws(() => counter.checkout('ANNEX'), /No items were reserved/);
+    assert.ok(!counter.snapshot().Reservation.some(({ id }) => id === 'loan-ANNEX'));
+    counter.release(loan);
+    assert.equal(counter.check('ANNEX').status, 'ready');
+  } finally { db.free(); }
+});
+
+test('JSON and CSV import are generic and invalid rows leave the previous catalog intact', async () => {
+  const { db, counter } = fixture();
+  try {
+    const custom = JSON.parse(await read('examples/public-inventory.json'));
+    counter.replace(custom);
+    const [kit] = custom.Kit;
+    const model = custom.Model.find(({ role }) => role === 'capture');
+    assert.equal(counter.check(kit.id).status, 'unknown');
+    const before = counter.snapshot();
+    assert.throws(() => counter.replace({ ...custom, Item: [...custom.Item, { id: 'dangling' }] }), /Item\[2\].*INSTANCE_OF/);
+    assert.throws(() => counter.importStock(`kit_id,item_id,model_id\n${kit.id},extra,${model.id}\nmissing,x,${model.id}`), /CSV row 3/);
+    assert.deepEqual(counter.snapshot(), before);
+    counter.importStock(`kit_id,item_id,model_id\r\n${kit.id},"extra, two",${model.id}`);
+    assert.ok(counter.snapshot().Item.some(({ id }) => id === 'extra, two'));
+    assert.equal(counter.check(kit.id).status, 'unknown');
+  } finally { db.free(); }
+});

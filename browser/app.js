@@ -1,0 +1,143 @@
+const $ = (id) => document.getElementById(id);
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+const pending = new Map();
+let next = 0;
+let busy = false;
+let canUseDesk = false;
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function act(label, action) {
+  const button = el('button', label);
+  button.type = 'button';
+  button.addEventListener('click', action);
+  return button;
+}
+
+worker.onmessage = ({ data: { id, result, error } }) => {
+  const request = pending.get(id);
+  if (!request) return;
+  pending.delete(id);
+  if (error) request.reject(new Error(error));
+  else request.resolve(result);
+};
+worker.onerror = () => {
+  for (const request of pending.values()) request.reject(new Error('The Relate worker stopped. Reload this page to reopen the desk.'));
+  pending.clear();
+};
+
+function request(op, value, kit) {
+  return new Promise((resolve, reject) => {
+    const id = ++next;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, op, value, kit });
+  });
+}
+
+function evidence(value) {
+  if (value.startsWith('fixtures/evidence.md#')) return './' + value.slice('fixtures/'.length);
+  try {
+    const link = new URL(value);
+    if (['https:', 'http:'].includes(link.protocol)) return link.href;
+  } catch {}
+  return null;
+}
+
+function render({ kits, selected, reservations, decision, persistent }) {
+  $('storage').textContent = persistent ? 'Relate 1.4.0 · Saved in this browser' : 'Relate 1.4.0 · Temporary session (OPFS unavailable)';
+  $('kit').replaceChildren(...kits.map(({ id, name }) => new Option(name, id)));
+  $('kit').value = selected?.id ?? '';
+  $('reservations').replaceChildren(...reservations.map(({ id, items }) => {
+    const row = el('li', `${id} · ${items.join(', ')} `);
+    row.append(act('Return / release', () => perform('release', id)));
+    return row;
+  }));
+  if (!reservations.length) $('reservations').append(el('li', 'No active reservations.'));
+  if (!decision) {
+    $('decision').replaceChildren(el('p', 'No kits. Import a catalog or restore the sample.'));
+    return;
+  }
+  const { status, route, items, sharing, loan } = decision;
+  const card = el('article', null, status);
+  card.append(el('small', { ready: 'Ready', 'not-ready': 'Not ready', unknown: 'Compatibility unknown' }[status]), el('h2', selected.name));
+  if (loan) card.append(el('p', `Already checked out under ${loan}.`));
+  if (route) {
+    card.append(el('h3', route.route === 'direct' ? 'Approved direct fit' : 'Approved adapter fit'));
+    const path = el('ol', null, 'path');
+    path.append(el('li', `${route.part} · ${route.capture}`));
+    if (route.adapter_model) path.append(el('li', `${route.adapter_name} · ${route.adapter ?? 'not stocked'}`));
+    path.append(el('li', `${route.host} → ${route.capability}`));
+    card.append(path, el('p', `${route.approval} · ${route.summary}`));
+    const href = evidence(route.evidence);
+    const source = el(href ? 'a' : 'p', `Evidence: ${route.evidence}`);
+    if (href) { source.href = href; source.target = '_blank'; source.rel = 'noopener'; }
+    card.append(source);
+    for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
+    if (sharing.length) {
+      card.append(el('h3', 'Shared-stock impact'));
+      const list = el('ul');
+      for (const row of sharing) {
+        const item = el('li', `${row.item} also stocks `);
+        item.append(act(row.name, () => perform('view', undefined, row.kit)), ` · ${row.held_by ? 'held by ' + row.held_by : 'free'}`);
+        list.append(item);
+      }
+      card.append(list);
+    }
+    if (status === 'ready') card.append(act(`Reserve all listed items (${items.length})`, () => perform('checkout')));
+  } else card.append(el('p', 'No approval connects this host, capability, and stocked capture model.'));
+  $('decision').replaceChildren(card);
+}
+
+async function perform(op = 'view', value, kit = $('kit').value) {
+  if (busy) return;
+  busy = true;
+  document.querySelectorAll('button, select, input').forEach((node) => { node.disabled = true; });
+  $('notice').textContent = '';
+  try {
+    const result = await request(op, value, kit);
+    if (op === 'export') {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
+      const download = el('a');
+      download.href = url;
+      download.download = 'parts-counter-catalog.json';
+      download.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      render(result);
+      canUseDesk = true;
+      $('notice').textContent = result.message ?? '';
+    }
+  } catch (error) {
+    $('notice').textContent = error.message;
+    if (!canUseDesk) {
+      $('storage').textContent = 'Desk unavailable · Close other desk tabs and reload.';
+      $('decision').replaceChildren();
+    }
+  } finally {
+    busy = false;
+    if (canUseDesk) document.querySelectorAll('button, select, input').forEach((node) => { node.disabled = false; });
+  }
+}
+
+$('kit').addEventListener('change', () => perform());
+$('export').addEventListener('click', () => perform('export'));
+$('reset').addEventListener('click', () => {
+  if (confirm('Replace this browser catalog and all reservations with the sample?')) perform('reset');
+});
+$('import').addEventListener('click', async () => {
+  const file = $('file').files[0];
+  if (!file || !/\.(json|csv)$/i.test(file.name) || file.size > 128 * 1024) {
+    $('notice').textContent = 'Choose a JSON or CSV file up to 128 KiB.';
+    return;
+  }
+  const csv = /\.csv$/i.test(file.name);
+  if (!csv && !confirm('Replace this browser catalog and all reservations?')) return;
+  try { await perform(csv ? 'csv' : 'json', await file.text()); }
+  catch (error) { $('notice').textContent = error.message; }
+});
+perform();

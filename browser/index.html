@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parts Counter · Browser desk</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+<header>
+  <small>LENDING DESK / DIGITIZATION</small>
+  <h1>Parts Counter</h1>
+  <p>See which approved setup is actually available.</p>
+  <p id="storage">Starting Relate 1.4.0…</p>
+</header>
+<main>
+  <p id="notice" role="status"></p>
+  <div class="layout">
+    <section aria-label="Kit decision">
+      <label for="kit">Choose a kit</label>
+      <select id="kit" disabled></select>
+      <div id="decision"><p>Loading sample catalog…</p></div>
+    </section>
+    <section aria-label="Counter operations">
+      <h2>Active reservations</h2>
+      <ul id="reservations"></ul>
+      <details>
+        <summary>Import or export inventory</summary>
+        <p>Catalog changes stay in this browser. Use a JSON catalog from the Python desk or a CSV stock sheet. JSON replaces the catalog and reservations; CSV adds stock to existing kits and models.</p>
+        <p><a href="./catalog.json" download>Sample JSON</a> · <a href="./stock-example.csv" download>Sample CSV</a></p>
+        <label for="file">Choose a JSON or CSV file</label>
+        <input id="file" type="file" accept=".json,.csv" disabled>
+        <div class="actions">
+          <button id="import" disabled>Import selected file</button>
+          <button id="export" disabled>Export catalog</button>
+          <button id="reset" disabled>Reset sample</button>
+        </div>
+      </details>
+    </section>
+  </div>
+</main>
+<footer><a href="https://github.com/himanshu748/parts-counter">Python desk, audit trail, and inspectable .rl fixture</a></footer>
+</html>

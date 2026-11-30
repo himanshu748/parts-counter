@@ -15,27 +15,10 @@ from .seed import FIXTURE, ROOT
 
 WORKING_DB = ROOT / ".local" / "counter.rl"
 
-APPROVALS = """
-MATCH (k:Kit {id: $kit})-[:HAS_HOST]->(host:Model),
-      (k)-[:REQUIRES]->(capability:Capability),
-      (k)-[:STOCKED_WITH]->(item:Item)-[:INSTANCE_OF]->(part:Model {role: 'capture'}),
-      (approval:Approval)-[:FOR_PART]->(part),
-      (approval)-[:FOR_HOST]->(host),
-      (approval)-[:PROVIDES]->(capability)
-OPTIONAL MATCH (approval)-[:NEEDS_ADAPTER]->(adapter:Model)
-RETURN approval.id AS approval, approval.route AS route, approval.evidence AS evidence,
-       approval.summary AS summary, part.name AS part, item.id AS capture,
-       host.name AS host, capability.name AS capability,
-       adapter.id AS adapter_model, adapter.name AS adapter_name,
-       EXISTS { MATCH (:Reservation)-[:HOLDS]->(item) } AS capture_held
-ORDER BY approval.id, item.id
-"""
-
-ADAPTERS = """
-MATCH (:Kit {id: $kit})-[:STOCKED_WITH]->(item:Item)-[:INSTANCE_OF]->(:Model {id: $model})
-RETURN item.id AS id, EXISTS { MATCH (:Reservation)-[:HOLDS]->(item) } AS held
-ORDER BY item.id
-"""
+QUERY_DIR = Path(__file__).with_name("queries")
+APPROVALS = (QUERY_DIR / "approvals.cypher").read_text(encoding="utf-8")
+ADAPTERS = (QUERY_DIR / "adapters.cypher").read_text(encoding="utf-8")
+CONTENTION = (QUERY_DIR / "contention.cypher").read_text(encoding="utf-8")
 
 HOLD_ITEM = """
 MATCH (r:Reservation {id: $loan}), (i:Item {id: $item})
@@ -85,14 +68,7 @@ class Decision:
 def contention(path: Path, item_ids: tuple[str, ...], kit: str):
     with closing(relate.connect(str(path), read_only=True)) as db:
         return [dict(row) for row in db.execute(
-            """
-            MATCH (selected:Kit {id: $kit})-[:STOCKED_WITH]->(item:Item)
-                  <-[:STOCKED_WITH]-(other:Kit)
-            WHERE item.id IN $items AND other.id <> selected.id
-            OPTIONAL MATCH (r:Reservation)-[:HOLDS]->(item)
-            RETURN item.id AS item, other.id AS kit, other.name AS name,
-                   r.id AS held_by ORDER BY item.id, other.name, other.id
-            """,
+            CONTENTION,
             {"kit": kit, "items": list(item_ids)},
         )]
 

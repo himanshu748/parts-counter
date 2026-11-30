@@ -1,5 +1,24 @@
 # Parts Counter
 
+**[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** once
+GitHub Pages is enabled. Pick **Approved adapter**, reserve both items, then
+follow **Annex digitization** under Shared-stock impact. Returning the shared
+adapter makes Annex ready again without changing compatibility evidence.
+
+The static demo runs Relate WASM 1.4.0 in a dedicated worker and uses the
+same decision Cypher as the Python desk. Catalog JSON and stock CSV imports,
+reservations, and returns stay in the browser's private storage (OPFS);
+they are not uploaded. Use one tab per browser profile. Private storage can
+be cleared by the browser; export any catalog you want to keep. The browser
+demo does not replace the Python desk's audit history or approval editor.
+
+To preview the Pages build locally:
+
+```sh
+npm ci && npm run build
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+```
+
 **Can this digitization kit go out with the parts on the shelf?** Parts Counter
 checks the exact approved combination of capture device, host, mode, and
 optional adapter. Then it checks whether every physical item in that combination
