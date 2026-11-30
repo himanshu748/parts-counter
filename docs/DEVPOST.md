@@ -17,7 +17,10 @@ Pick a kit and see its strongest available configuration, the actual asset
 IDs, and the evidence for the exact mode. If an approved adapter is already
 reserved, the screen says **Not ready**. If the graph has no matching evidence,
 it says **Compatibility unknown**. Staff can import/export JSON, edit approval
-records and holds, and check out and return items offline.
+records and holds, and check out and return items offline. CSV and Snipe-IT
+export imports add physical stock without adding approvals. See downstream
+shared-stock dependencies before checkout and filter the durable desk
+history by physical asset.
 
 ## What Relate does
 

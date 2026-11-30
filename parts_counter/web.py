@@ -64,11 +64,35 @@ def fields_for_approval(data, selected):
     )
 
 
+def route_view(route):
+    cards = [("Capture", route.part, route.capture, "")]
+    if route.kind == "adapter":
+        cards.append(("Approved adapter", route.adapter_name, route.adapter or "Not stocked", "NEEDS_ADAPTER"))
+    cards.extend([("Host", route.host, route.capability, "FOR_HOST / PROVIDES")])
+    path = "".join(
+        f'<li><small>{escape(edge or role)}</small><strong>{escape(name)}</strong>'
+        f'<code>{escape(ident)}</code></li>' for role, name, ident, edge in cards
+    )
+    fit = "Direct fit" if route.kind == "direct" else "Approved adapter fit"
+    evidence = escape(route.evidence)
+    if route.evidence.startswith("fixtures/evidence.md#"):
+        evidence = f'<a href="/fixture-evidence">{escape(route.approval)} · fixture record</a>'
+    elif route.evidence.startswith("https://"):
+        evidence = f'<a href="{evidence}" rel="noreferrer">{evidence}</a>'
+    return (
+        f'<h3>{fit}</h3><ol class="route-path" aria-label="Approved configuration">{path}</ol>'
+        f'<div class="evidence"><strong>Approval {escape(route.approval)}</strong>'
+        f'<p>{escape(route.summary)}</p><p>Evidence: {evidence}</p></div>'
+        + "".join(f'<p class="blocker">{escape(reason)}</p>' for reason in route.unavailable)
+    )
+
+
 def render(path, token, query, message="", error=False, submitted=""):
     def selected(name):
         return query.get(name, [""])[0]
 
     data = counter.export_catalog(path)
+    item_filter = selected("asset")
     kits = sorted(data["Kit"], key=lambda row: row["name"])
     kit = selected("kit") or (kits[0]["id"] if kits else "")
     active = next((entry for entry in kits if entry["id"] == kit), None)
@@ -89,21 +113,26 @@ def render(path, token, query, message="", error=False, submitted=""):
         if decision.note:
             result += f'<p>{escape(decision.note)}</p>'
         if route:
-            path_text = f'{route.part} ({route.capture})'
-            if route.kind == "adapter":
-                path_text += f' → {route.adapter_name} ({route.adapter or "not stocked"})'
-            fit = "Direct fit" if route.kind == "direct" else "Approved adapter fit"
-            result += (
-                f'<h3>{fit}</h3><p class="path">{escape(path_text)}</p>'
-                f'<p>{escape(route.summary)}<br>Evidence: <code>{escape(route.evidence)}</code></p>'
-            )
-            if route.evidence.startswith("fixtures/evidence.md#"):
-                result += '<p><a href="/fixture-evidence">Read the synthetic approval records</a></p>'
-            result += "".join(f'<p class="blocker">{escape(reason)}</p>' for reason in route.unavailable)
+            result += route_view(route)
+            sharing = counter.contention(path, route.items, kit)
+            if sharing:
+                links = []
+                for row in sharing:
+                    url = "/?" + urlencode({"kit": row["kit"]})
+                    state = f" · held by {escape(row['held_by'])}" if row["held_by"] else " · currently free"
+                    links.append(
+                        f'<li><code>{escape(row["item"])}</code> also stocks '
+                        f'<a href="{escape(url)}">{escape(row["name"])}</a>{state}</li>'
+                    )
+                result += '<aside class="sharing"><strong>Shared-stock impact</strong><ul>' + "".join(links) + "</ul></aside>"
         elif not decision.note:
             result += "<p>No approval matches the stocked capture part, host and required mode.</p>"
         if decision.status == "ready":
             result += form("checkout", token, hidden("kit", kit), "Reserve all listed items")
+        if decision.alternatives:
+            result += '<details class="alternatives"><summary>Other approved routes</summary>' + "".join(
+                route_view(candidate) for candidate in decision.alternatives
+            ) + "</details>"
         result += "</div>"
 
     holds = []
@@ -145,6 +174,25 @@ def render(path, token, query, message="", error=False, submitted=""):
         'Replace the current catalog and all reservations</label>',
         "Validate and import",
     )
+    stock_kit_options = options([(k["id"], k["name"]) for k in kits], kit)
+    stock_form = form(
+        "stock", token,
+        hidden("kit", kit)
+        + '<label>CSV format<select name="format"><option value="stock">Stock sheet</option>'
+          '<option value="snipe-it">Snipe-IT asset export</option></select></label>'
+        + f'<label>Target kit (Snipe-IT only)<select name="target">{stock_kit_options}</select></label>'
+        + '<label>Stock CSV<textarea name="csv" rows="4" required></textarea></label>',
+        "Add physical stock",
+    )
+    events = []
+    for event in counter.history(path, item_filter, 12):
+        assets = ", ".join(sorted(item for item in event["items"] if item))
+        detail = " · ".join(filter(None, [event["subject"], assets, event["detail"]]))
+        events.append(
+            f'<li><strong>{escape(event["action"])}</strong><span>{escape(detail)}</span>'
+            f'<time>{escape(event["time"][:16].replace("T", " "))} UTC</time></li>'
+        )
+    audit = "".join(events) or "<li>No matching audit events yet.</li>"
     notice = (
         f'<p role="status" class="notice{" error" if error else ""}">{escape(message)}</p>' if message else ""
     )
@@ -152,17 +200,22 @@ def render(path, token, query, message="", error=False, submitted=""):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Parts Counter</title><link rel="stylesheet" href="/style.css"></head>
-<body><main><header><span>OFFLINE EQUIPMENT LENDING</span><h1>Parts Counter</h1>
-<p>Check the approved setup and the exact stock before a kit goes out.</p>
-<small>Working store: {escape(path.name)} · Relate {escape(relate.__version__)}</small></header>
-{notice}<section aria-label="Kit readiness">{picker}{result}</section>
-<section><h2>Active reservations</h2><ul>{held_forms}</ul></section>
+<body><main><header><div><span>LENDING DESK / DIGITIZATION</span><h1>Parts Counter</h1>
+<p>Prove the fit. Check the shelf. Send out the whole kit.</p></div>
+<small>● Local workspace<br>{escape(path.name)} · Relate {escape(relate.__version__)}</small></header>
+{notice}<div class="workspace"><section aria-label="Kit readiness">{picker}{result}</section>
+<div class="desk-side"><section><h2>Active reservations</h2><ul>{held_forms}</ul></section>
+<section><h2>Desk history</h2><form method="get">
+{hidden("kit", kit)}<label>Filter by asset ID<input name="asset" value="{escape(item_filter)}"></label>
+<button>Filter history</button></form><ol class="activity">{audit}</ol></section></div></div>
 <details{manage_open}><summary>Manage approvals and manual holds</summary><article><h3>Approvals</h3>
 {approval_picker}{approval_form}</article><article><h3>Manual holds</h3>{hold_picker}{hold_form}</article></details>
-<details{" open" if submitted else ""}><summary>Import or export a catalog</summary><article>
+<details{" open" if submitted or selected("stock-error") else ""}><summary>Import or export a catalog</summary><article>
 <p><a href="/export" download="catalog.json">Download current catalog JSON</a></p>
 <p>Paste JSON in the same format as the export. A failed import leaves the current graph unchanged.</p>
-{import_form}</article></details></main></body></html>"""
+{import_form}</article><article><h3>Add stock from CSV</h3>
+<p>Existing models and approvals stay as they are. CSV never approves a model combination.</p>
+{stock_form}</article></details></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -207,6 +260,7 @@ class Handler(BaseHTTPRequestHandler):
                     "hold": "Manual hold saved.",
                     "approval": "Approval saved.",
                     "import": "Imported catalog and reservations.",
+                    "stock": "Added physical stock. Approvals were not changed.",
                 }
                 self.send_text(render(self.store, self.token, query, messages.get(query.get("done", [""])[0], "")))
             elif url.path == "/style.css":
@@ -266,9 +320,13 @@ class Handler(BaseHTTPRequestHandler):
                 if value("replace") != "yes":
                     raise ValueError("Confirm replacement before importing.")
                 counter.import_catalog(self.store, json.loads(submitted))
+            elif self.path == "/stock":
+                counter.import_stock(self.store, value("csv"), value("format"), value("target"))
             else:
                 return self.send_error(404)
         except (ValueError, relate.Error) as exc:
+            if self.path == "/stock":
+                query["stock-error"] = ["1"]
             try:
                 return self.send_text(render(self.store, self.token, query, str(exc), True, submitted), 400)
             except relate.Error:

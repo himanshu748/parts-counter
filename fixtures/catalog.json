@@ -3,7 +3,8 @@
     {"id": "DIRECT", "name": "01 · Direct capture"},
     {"id": "ADAPTER", "name": "02 · Approved adapter"},
     {"id": "HELD", "name": "03 · Adapter already reserved"},
-    {"id": "UNKNOWN", "name": "04 · Compatibility unverified"}
+    {"id": "UNKNOWN", "name": "04 · Compatibility unverified"},
+    {"id": "ANNEX", "name": "05 · Annex digitization"}
   ],
   "Model": [
     {"id": "DESK-C", "name": "Desk notebook, USB-C input", "role": "host"},
@@ -21,7 +22,8 @@
     {"id": "H-02"},
     {"id": "A-03"},
     {"id": "H-03"},
-    {"id": "X-04"}
+    {"id": "X-04"},
+    {"id": "A-05"}
   ],
   "Approval": [
     {
@@ -39,10 +41,10 @@
   ],
   "Reservation": [{"id": "existing-loan"}],
   "links": {
-    "HAS_HOST": [["DIRECT", "DESK-C"], ["ADAPTER", "DESK-C"], ["HELD", "DESK-C"], ["UNKNOWN", "DESK-C"]],
-    "REQUIRES": [["DIRECT", "UVC-VIDEO"], ["ADAPTER", "UVC-VIDEO"], ["HELD", "UVC-VIDEO"], ["UNKNOWN", "UVC-VIDEO"]],
-    "STOCKED_WITH": [["DIRECT", "C-01"], ["ADAPTER", "A-02"], ["ADAPTER", "H-02"], ["HELD", "A-03"], ["HELD", "H-03"], ["UNKNOWN", "X-04"]],
-    "INSTANCE_OF": [["C-01", "CAP-C"], ["A-02", "CAP-A"], ["H-02", "HUB-3"], ["A-03", "CAP-A"], ["H-03", "HUB-3"], ["X-04", "CAP-X"]],
+    "HAS_HOST": [["DIRECT", "DESK-C"], ["ADAPTER", "DESK-C"], ["HELD", "DESK-C"], ["UNKNOWN", "DESK-C"], ["ANNEX", "DESK-C"]],
+    "REQUIRES": [["DIRECT", "UVC-VIDEO"], ["ADAPTER", "UVC-VIDEO"], ["HELD", "UVC-VIDEO"], ["UNKNOWN", "UVC-VIDEO"], ["ANNEX", "UVC-VIDEO"]],
+    "STOCKED_WITH": [["DIRECT", "C-01"], ["ADAPTER", "A-02"], ["ADAPTER", "H-02"], ["HELD", "A-03"], ["HELD", "H-03"], ["UNKNOWN", "X-04"], ["ANNEX", "A-05"], ["ANNEX", "H-02"]],
+    "INSTANCE_OF": [["C-01", "CAP-C"], ["A-02", "CAP-A"], ["H-02", "HUB-3"], ["A-03", "CAP-A"], ["H-03", "HUB-3"], ["X-04", "CAP-X"], ["A-05", "CAP-A"]],
     "FOR_PART": [["PC-D01", "CAP-C"], ["PC-A01", "CAP-A"]],
     "FOR_HOST": [["PC-D01", "DESK-C"], ["PC-A01", "DESK-C"]],
     "PROVIDES": [["PC-D01", "UVC-VIDEO"], ["PC-A01", "UVC-VIDEO"]],

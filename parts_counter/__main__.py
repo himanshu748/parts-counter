@@ -29,6 +29,12 @@ def main(argv=None):
     load = commands.add_parser("import", help="replace the catalog, including current holds")
     load.add_argument("input", type=Path)
     load.add_argument("--replace", action="store_true", required=True)
+    stock = commands.add_parser("import-stock", help="append physical stock without changing approvals")
+    stock.add_argument("input", type=Path)
+    stock.add_argument("--format", choices=("stock", "snipe-it"), default="stock")
+    stock.add_argument("--kit", default="", help="target kit for a Snipe-IT CSV")
+    history = commands.add_parser("history", help="list recent audit events")
+    history.add_argument("--item", default="", help="filter by asset ID")
     commands.add_parser("export", help="write catalog and current holds as JSON to stdout")
     web = commands.add_parser("serve", help="start the local-only counter page")
     web.add_argument("--port", type=int, default=8000)
@@ -48,7 +54,9 @@ def main(argv=None):
             if args.command == "list":
                 result = counter.kits(path)
             elif args.command == "check":
-                result = asdict(counter.check(path, args.kit))
+                decision = counter.check(path, args.kit)
+                result = asdict(decision)
+                result["contention"] = counter.contention(path, decision.route.items, args.kit) if decision.route else []
             elif args.command == "checkout":
                 loan, decision = counter.reserve(path, args.kit)
                 result = {"loan": loan, "reserved": decision.route.items}
@@ -64,6 +72,12 @@ def main(argv=None):
                     args.adapter, args.evidence, args.summary,
                 )
                 result = {"approval": args.id}
+            elif args.command == "import-stock":
+                result = {"stock_rows": counter.import_stock(
+                    path, args.input.read_text(encoding="utf-8"), args.format, args.kit,
+                )}
+            elif args.command == "history":
+                result = counter.history(path, args.item)
             else:
                 result = counter.export_catalog(path)
     except (ValueError, OSError, relate.Error) as exc:

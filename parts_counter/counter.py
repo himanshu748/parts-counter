@@ -3,13 +3,14 @@
 import os
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
 import relate
 
-from . import catalog
+from . import catalog, stock
 from .seed import FIXTURE, ROOT
 
 WORKING_DB = ROOT / ".local" / "counter.rl"
@@ -24,6 +25,7 @@ MATCH (k:Kit {id: $kit})-[:HAS_HOST]->(host:Model),
 OPTIONAL MATCH (approval)-[:NEEDS_ADAPTER]->(adapter:Model)
 RETURN approval.id AS approval, approval.route AS route, approval.evidence AS evidence,
        approval.summary AS summary, part.name AS part, item.id AS capture,
+       host.name AS host, capability.name AS capability,
        adapter.id AS adapter_model, adapter.name AS adapter_name,
        EXISTS { MATCH (:Reservation)-[:HOLDS]->(item) } AS capture_held
 ORDER BY approval.id, item.id
@@ -62,6 +64,8 @@ class Route:
     evidence: str
     summary: str
     unavailable: tuple[str, ...]
+    host: str
+    capability: str
 
     @property
     def items(self) -> tuple[str, ...]:
@@ -75,6 +79,22 @@ class Decision:
     status: str
     route: Route | None = None
     note: str = ""
+    alternatives: tuple[Route, ...] = ()
+
+
+def contention(path: Path, item_ids: tuple[str, ...], kit: str):
+    with closing(relate.connect(str(path), read_only=True)) as db:
+        return [dict(row) for row in db.execute(
+            """
+            MATCH (selected:Kit {id: $kit})-[:STOCKED_WITH]->(item:Item)
+                  <-[:STOCKED_WITH]-(other:Kit)
+            WHERE item.id IN $items AND other.id <> selected.id
+            OPTIONAL MATCH (r:Reservation)-[:HOLDS]->(item)
+            RETURN item.id AS item, other.id AS kit, other.name AS name,
+                   r.id AS held_by ORDER BY item.id, other.name, other.id
+            """,
+            {"kit": kit, "items": list(item_ids)},
+        )]
 
 
 def working_db(path: Path = WORKING_DB) -> Path:
@@ -132,6 +152,8 @@ def _routes(db: relate.Connection, kit: str) -> list[Route]:
                     row["evidence"],
                     row["summary"],
                     blockers,
+                    row["host"],
+                    row["capability"],
                 )
             )
     return sorted(
@@ -155,11 +177,15 @@ def _check(db: relate.Connection, kit: str) -> Decision:
         return Decision(
             kit, names[0]["name"], "not-ready", choices[0] if choices else None,
             f"Kit already checked out under {checked_out[0]['loan']}.",
+            tuple(choices[1:]),
         )
     if not choices:
         return Decision(kit, names[0]["name"], "unknown")
     selected = choices[0]
-    return Decision(kit, names[0]["name"], "not-ready" if selected.unavailable else "ready", selected)
+    return Decision(
+        kit, names[0]["name"], "not-ready" if selected.unavailable else "ready",
+        selected, alternatives=tuple(choices[1:]),
+    )
 
 
 def check(path: Path, kit: str) -> Decision:
@@ -185,6 +211,40 @@ def transaction(path: Path):
             raise
 
 
+def _record(db, action, subject, items=(), detail=""):
+    seq = db.execute("MATCH (e:CounterEvent) RETURN max(e.seq) AS last").single()["last"]
+    db.execute(
+        "CREATE (:CounterEvent $event)",
+        {"event": {
+            "seq": (seq or 0) + 1, "action": action, "subject": subject, "detail": detail,
+            "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }},
+    )
+    for item in sorted(set(items)):
+        db.execute(
+            "MATCH (e:CounterEvent {seq: $seq}) "
+            "MERGE (asset:AuditedAsset {id: $item}) CREATE (e)-[:TOUCHED]->(asset)",
+            {"seq": (seq or 0) + 1, "item": item},
+        )
+
+
+def history(path: Path, item: str = "", limit: int = 25):
+    with closing(relate.connect(str(path), read_only=True)) as db:
+        return [dict(row) for row in db.execute(
+            """
+            MATCH (e:CounterEvent)
+            WHERE $item = '' OR EXISTS {
+                MATCH (e)-[:TOUCHED]->(:AuditedAsset {id: $item})
+            }
+            OPTIONAL MATCH (e)-[:TOUCHED]->(a:AuditedAsset)
+            RETURN e.seq AS seq, e.action AS action, e.subject AS subject,
+                   e.time AS time, e.detail AS detail, collect(a.id) AS items
+            ORDER BY seq DESC LIMIT $limit
+            """,
+            {"item": item, "limit": limit},
+        )]
+
+
 def reserve(path: Path, kit: str) -> tuple[str, Decision]:
     with transaction(path) as db:
         result = _check(db, kit)
@@ -199,6 +259,8 @@ def reserve(path: Path, kit: str) -> tuple[str, Decision]:
         )
         for item in result.route.items:
             _hold(db, loan, item)
+        _record(db, "Checkout", kit, result.route.items,
+                f"{result.route.approval} · {result.route.evidence}")
     return loan, result
 
 
@@ -210,8 +272,26 @@ def export_catalog(path: Path):
 def import_catalog(path: Path, data):
     clean = catalog.validate(data)
     with transaction(path) as db:
-        db.execute("MATCH (n) DETACH DELETE n")
+        for label in catalog.NODE_FIELDS:
+            db.execute(f"MATCH (n:{label}) DETACH DELETE n")
         catalog.write(db, clean)
+        _record(db, "Catalog import", "Inventory replaced", detail=f"{len(clean['Kit'])} kits")
+
+
+def import_stock(path: Path, text: str, mode: str = "stock", target: str = "") -> int:
+    with transaction(path) as db:
+        snapshot = catalog.snapshot(db)
+        rows = stock.read(text, mode, target, snapshot)
+        items = {item["id"] for item in snapshot["Item"]}
+        stocked = {tuple(pair) for pair in snapshot["links"]["STOCKED_WITH"]}
+        for kit, item, model in rows:
+            if item not in items:
+                catalog.write(db, {"Item": [{"id": item}], "links": {"INSTANCE_OF": [[item, model]]}})
+                items.add(item)
+            if (kit, item) not in stocked:
+                catalog.write(db, {"links": {"STOCKED_WITH": [[kit, item]]}})
+        _record(db, "Stock import", mode, [item for _, item, _ in rows], f"{len(rows)} rows")
+    return len(rows)
 
 
 def _upsert(db, label, node, links):
@@ -242,6 +322,7 @@ def save_approval(path: Path, approval: str, part: str, host: str, capability: s
     }
     with transaction(path) as db:
         _upsert(db, "Approval", node, links)
+        _record(db, "Approval saved", approval, detail=evidence)
 
 
 def save_hold(path: Path, loan: str, items: list[str]) -> None:
@@ -250,7 +331,17 @@ def save_hold(path: Path, loan: str, items: list[str]) -> None:
             "MATCH (:Reservation {id: $loan})-[:FOR_KIT]->(k:Kit) RETURN k.id", {"loan": loan},
         )):
             raise NotReady("Return this checked-out kit first. Only manual holds can be edited.")
+        previous = _held_items(db, loan)
         _upsert(db, "Reservation", {"id": loan}, {"HOLDS": [[loan, item] for item in items]})
+        _record(db, "Manual hold saved", loan, (*previous, *items),
+                f"Now holding: {', '.join(items)}")
+
+
+def _held_items(db, loan):
+    return [row["id"] for row in db.execute(
+        "MATCH (:Reservation {id: $loan})-[:HOLDS]->(i:Item) RETURN i.id AS id",
+        {"loan": loan},
+    )]
 
 
 def return_loan(path: Path, loan: str) -> None:
@@ -259,4 +350,6 @@ def return_loan(path: Path, loan: str) -> None:
             "MATCH (r:Reservation {id: $loan}) RETURN r.id", {"loan": loan},
         )):
             raise NotReady(f"No such reservation: {loan}")
+        items = _held_items(db, loan)
         db.execute("MATCH (r:Reservation {id: $loan}) DETACH DELETE r", {"loan": loan})
+        _record(db, "Return / release", loan, items)

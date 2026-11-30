@@ -33,6 +33,7 @@ class CounterTests(unittest.TestCase):
                 "not-ready", "adapter", ("A-03", "H-03"), "PC-A01", ("H-03 is reserved",),
             ),
             "UNKNOWN": ("unknown", None, (), None, ()),
+            "ANNEX": ("ready", "adapter", ("A-05", "H-02"), "PC-A01", ()),
         }
         self.assertEqual({kit["id"] for kit in counter.kits(self.path)}, set(expected))
         for kit, target in expected.items():
@@ -90,6 +91,26 @@ class CounterTests(unittest.TestCase):
             row = db.execute("MATCH (r:Reservation) RETURN count(r) AS n").single()
             self.assertEqual(row["n"], 1)
         self.assertEqual(counter.check(self.path, "ADAPTER").status, "ready")
+        self.assertEqual(counter.history(self.path), [])
+
+    def test_checkout_exposes_shared_asset_and_persisted_audit_trail(self):
+        route = counter.check(self.path, "ADAPTER").route
+        self.assertEqual(
+            counter.contention(self.path, route.items, "ADAPTER"),
+            [{"item": "H-02", "kit": "ANNEX", "name": "05 · Annex digitization", "held_by": None}],
+        )
+        loan, _ = counter.reserve(self.path, "ADAPTER")
+        self.assertEqual(counter.check(self.path, "ANNEX").status, "not-ready")
+        self.assertEqual(counter.contention(self.path, route.items, "ADAPTER")[0]["held_by"], loan)
+        counter.return_loan(self.path, loan)
+        self.assertEqual(counter.check(self.path, "ANNEX").status, "ready")
+        events = counter.history(self.path, "H-02")
+        self.assertEqual([e["action"] for e in events], ["Return / release", "Checkout"])
+        self.assertEqual(set(events[1]["items"]), {"A-02", "H-02"})
+        self.assertIn("PC-A01", events[1]["detail"])
+        self.assertEqual(counter.history(self.path, "H-03"), [])
+        counter.import_catalog(self.path, {"Kit": []})
+        self.assertEqual(len(counter.history(self.path, "H-02")), 2)
 
     def test_missing_adapter_edge_is_not_a_direct_approval(self):
         with closing(relate.connect(str(self.path))) as db:
