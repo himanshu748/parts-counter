@@ -1,0 +1,52 @@
+{
+  "Kit": [
+    {"id": "DIRECT", "name": "01 · Direct capture"},
+    {"id": "ADAPTER", "name": "02 · Approved adapter"},
+    {"id": "HELD", "name": "03 · Adapter already reserved"},
+    {"id": "UNKNOWN", "name": "04 · Compatibility unverified"}
+  ],
+  "Model": [
+    {"id": "DESK-C", "name": "Desk notebook, USB-C input", "role": "host"},
+    {"id": "CAP-C", "name": "USB-C capture bridge", "role": "capture"},
+    {"id": "CAP-A", "name": "USB-A capture bridge", "role": "capture"},
+    {"id": "CAP-X", "name": "Unverified USB-C capture bridge", "role": "capture"},
+    {"id": "HUB-3", "name": "USB-C data hub", "role": "adapter"}
+  ],
+  "Capability": [
+    {"id": "UVC-VIDEO", "name": "USB Video Class capture"}
+  ],
+  "Item": [
+    {"id": "C-01"},
+    {"id": "A-02"},
+    {"id": "H-02"},
+    {"id": "A-03"},
+    {"id": "H-03"},
+    {"id": "X-04"}
+  ],
+  "Approval": [
+    {
+      "id": "PC-D01",
+      "route": "direct",
+      "evidence": "fixtures/evidence.md#pc-d01",
+      "summary": "Fixture approval: CAP-C delivers the required capture mode on DESK-C directly."
+    },
+    {
+      "id": "PC-A01",
+      "route": "adapter",
+      "evidence": "fixtures/evidence.md#pc-a01",
+      "summary": "Fixture approval: CAP-A delivers the required mode on DESK-C through HUB-3 only."
+    }
+  ],
+  "Reservation": [{"id": "existing-loan"}],
+  "links": {
+    "HAS_HOST": [["DIRECT", "DESK-C"], ["ADAPTER", "DESK-C"], ["HELD", "DESK-C"], ["UNKNOWN", "DESK-C"]],
+    "REQUIRES": [["DIRECT", "UVC-VIDEO"], ["ADAPTER", "UVC-VIDEO"], ["HELD", "UVC-VIDEO"], ["UNKNOWN", "UVC-VIDEO"]],
+    "STOCKED_WITH": [["DIRECT", "C-01"], ["ADAPTER", "A-02"], ["ADAPTER", "H-02"], ["HELD", "A-03"], ["HELD", "H-03"], ["UNKNOWN", "X-04"]],
+    "INSTANCE_OF": [["C-01", "CAP-C"], ["A-02", "CAP-A"], ["H-02", "HUB-3"], ["A-03", "CAP-A"], ["H-03", "HUB-3"], ["X-04", "CAP-X"]],
+    "FOR_PART": [["PC-D01", "CAP-C"], ["PC-A01", "CAP-A"]],
+    "FOR_HOST": [["PC-D01", "DESK-C"], ["PC-A01", "DESK-C"]],
+    "PROVIDES": [["PC-D01", "UVC-VIDEO"], ["PC-A01", "UVC-VIDEO"]],
+    "NEEDS_ADAPTER": [["PC-A01", "HUB-3"]],
+    "HOLDS": [["existing-loan", "H-03"]]
+  }
+}
