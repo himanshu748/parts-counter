@@ -1,7 +1,7 @@
 import init, { RelateDb } from './vendor/relate.js';
 import { desk } from './desk.js';
 import { parseBookings } from './catalog.js';
-import { bixiLoans } from './bixi.js';
+import { bixiLoans, bixiWeeks } from './bixi.js';
 
 async function asset(path, format = 'json') {
   const response = await fetch(new URL(path, import.meta.url));
@@ -39,16 +39,17 @@ async function judgeWeek(sample, queries) {
   }
 }
 ready.catch(() => {});
-async function compareWeek(sample, queries) {
-  const [stock, csv] = await Promise.all([asset('week-stock.csv', 'text'), asset('week-bixi.csv', 'text')]);
-  const loans = bixiLoans(csv);
-  const start = loans[0].start.slice(0, 10);
+async function compareWeeks(sample, queries) {
+  const [stock, ...csvs] = await Promise.all([
+    asset('week-stock.csv', 'text'),
+    ...bixiWeeks.map(({ file }) => asset(file, 'text')),
+  ]);
   const db = new RelateDb();
   try {
-    const trial = desk(db, queries, () => start);
+    const trial = desk(db, queries, () => bixiWeeks[0].start);
     trial.replace(sample, []);
     trial.importStock(stock);
-    return trial.compareWeek(start, loans);
+    return bixiWeeks.map(({ start, file }, i) => ({ ...trial.compareWeek(start, bixiLoans(csvs[i])), file }));
   } finally {
     db.free();
   }
@@ -70,7 +71,7 @@ self.onmessage = ({ data }) => {
         return;
       }
       else if (op === 'compareWeek') {
-        self.postMessage({ id, result: await compareWeek(sample, queries) });
+        self.postMessage({ id, result: await compareWeeks(sample, queries) });
         return;
       }
       else if (op === 'importBookings') {
