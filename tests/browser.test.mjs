@@ -36,6 +36,21 @@ test('Relate WASM reproduces the four checked-in outcomes and cross-kit contenti
   } finally { db.free(); }
 });
 
+test('a free approved substitute becomes the selected route and the held one keeps its evidence', () => {
+  const { db, counter } = fixture();
+  try {
+    counter.checkout('ADAPTER');
+    assert.equal(counter.check('ANNEX').status, 'not-ready');
+    counter.importStock('kit_id,item_id,model_id\nANNEX,H-02B,HUB-3');
+    const annex = counter.check('ANNEX');
+    assert.equal(annex.status, 'ready');
+    assert.deepEqual(annex.items, ['A-05', 'H-02B']);
+    assert.deepEqual(annex.alternatives.map(({ adapter, blocked, evidence }) => ({ adapter, blocked, evidence })), [
+      { adapter: 'H-02', blocked: ['H-02 is reserved'], evidence: annex.route.evidence },
+    ]);
+  } finally { db.free(); }
+});
+
 test('JSON and CSV import are generic and invalid rows leave the previous catalog intact', async () => {
   const { db, counter } = fixture();
   try {

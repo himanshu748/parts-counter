@@ -70,7 +70,7 @@ export function desk(db, queries) {
     const items = route ? [route.capture, route.adapter].filter(Boolean) : [];
     const sharing = items.length ? run(queries.contention, { kit, items }) : [];
     const status = active.length || route?.blocked.length ? 'not-ready' : route ? 'ready' : 'unknown';
-    return { status, route, items, sharing, loan: active[0]?.loan ?? null };
+    return { status, route, alternatives: choices.slice(1), items, sharing, loan: active[0]?.loan ?? null };
   }
 
   function checkout(kit) {

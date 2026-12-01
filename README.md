@@ -7,6 +7,10 @@
 Pick **Approved adapter**, reserve both items, then
 follow **Annex digitization** under Shared-stock impact. Returning the shared
 adapter makes Annex ready again without changing compatibility evidence.
+Alternatively, while the shared adapter is held, import a stock CSV with
+`kit_id,item_id,model_id` and `ANNEX,H-02B,HUB-3` on separate lines.
+Annex selects the free unit; **Other approved stock combinations** still
+shows the held unit and its approval evidence.
 
 The static demo runs Relate WASM 1.4.0 in a dedicated worker and uses the
 same decision Cypher as the Python desk. Catalog JSON and stock CSV imports,

@@ -48,6 +48,20 @@ function evidence(value) {
   return null;
 }
 
+function renderRoute(card, route, heading) {
+  card.append(el(heading, route.route === 'direct' ? 'Approved direct fit' : 'Approved adapter fit'));
+  const path = el('ol', null, 'path');
+  path.append(el('li', `${route.part} · ${route.capture}`));
+  if (route.adapter_model) path.append(el('li', `${route.adapter_name} · ${route.adapter ?? 'not stocked'}`));
+  path.append(el('li', `${route.host} → ${route.capability}`));
+  card.append(path, el('p', `${route.approval} · ${route.summary}`));
+  const href = evidence(route.evidence);
+  const source = el(href ? 'a' : 'p', `Evidence: ${route.evidence}`);
+  if (href) { source.href = href; source.target = '_blank'; source.rel = 'noopener'; }
+  card.append(source);
+  for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
+}
+
 function render({ kits, selected, reservations, decision, persistent }) {
   $('storage').textContent = persistent ? 'Relate 1.4.0 · Saved in this browser' : 'Relate 1.4.0 · Temporary session (OPFS unavailable)';
   $('kit').replaceChildren(...kits.map(({ id, name }) => new Option(name, id)));
@@ -62,22 +76,12 @@ function render({ kits, selected, reservations, decision, persistent }) {
     $('decision').replaceChildren(el('p', 'No kits. Import a catalog or restore the sample.'));
     return;
   }
-  const { status, route, items, sharing, loan } = decision;
+  const { status, route, alternatives, items, sharing, loan } = decision;
   const card = el('article', null, status);
   card.append(el('small', { ready: 'Ready', 'not-ready': 'Not ready', unknown: 'Compatibility unknown' }[status]), el('h2', selected.name));
   if (loan) card.append(el('p', `Already checked out under ${loan}.`));
   if (route) {
-    card.append(el('h3', route.route === 'direct' ? 'Approved direct fit' : 'Approved adapter fit'));
-    const path = el('ol', null, 'path');
-    path.append(el('li', `${route.part} · ${route.capture}`));
-    if (route.adapter_model) path.append(el('li', `${route.adapter_name} · ${route.adapter ?? 'not stocked'}`));
-    path.append(el('li', `${route.host} → ${route.capability}`));
-    card.append(path, el('p', `${route.approval} · ${route.summary}`));
-    const href = evidence(route.evidence);
-    const source = el(href ? 'a' : 'p', `Evidence: ${route.evidence}`);
-    if (href) { source.href = href; source.target = '_blank'; source.rel = 'noopener'; }
-    card.append(source);
-    for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
+    renderRoute(card, route, 'h3');
     if (sharing.length) {
       card.append(el('h3', 'Shared-stock impact'));
       const list = el('ul');
@@ -89,6 +93,16 @@ function render({ kits, selected, reservations, decision, persistent }) {
       card.append(list);
     }
     if (status === 'ready') card.append(act(`Reserve all listed items (${items.length})`, () => perform('checkout')));
+    if (alternatives.length) {
+      const disclosure = el('details');
+      disclosure.append(el('summary', `Other approved stock combinations (${alternatives.length})`));
+      for (const alternative of alternatives) {
+        const entry = el('section');
+        renderRoute(entry, alternative, 'h4');
+        disclosure.append(entry);
+      }
+      card.append(disclosure);
+    }
   } else card.append(el('p', 'No approval connects this host, capability, and stocked capture model.'));
   $('decision').replaceChildren(card);
 }
