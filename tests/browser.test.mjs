@@ -49,6 +49,26 @@ test('the graph week planner reports inclusive overlaps and evidence-backed free
   }
 });
 
+test('weekly allocation recovers two requests without replacing their approval or changing the desk', async () => {
+  const { db, counter } = fixture(() => '2024-08-07');
+  try {
+    counter.importStock(await read('examples/week-stock.csv'));
+    const before = counter.importBookings(await read('examples/week-wikimania.csv'));
+    const plan = counter.compareWeek(before.start);
+    assert.equal(plan.first.length, 8);
+    assert.equal(plan.first.filter(row => row.approval).length, 5);
+    assert.equal(plan.alternative.filter(row => row.approval).length, 7);
+    assert.deepEqual(plan.preventable.map(row => row.blockedBy[0].items), [['H-02'], ['H-02']]);
+    assert.deepEqual(plan.swaps.map(row => [row.original.adapter, row.adapter, row.originalApproval, row.approval]), [
+      ['H-02', 'H-04', 'PC-A01', 'PC-A01'], ['H-02', 'H-04', 'PC-A01', 'PC-A01'],
+    ]);
+    assert.equal(plan.alternative.find(row => row.id.startsWith('Scalable')).approval, null);
+    assert.deepEqual(counter.week(before.start), before);
+  } finally {
+    db.free();
+  }
+});
+
 test('a failed week import leaves the previous reservation schedule intact', async () => {
   const { db, counter } = fixture(() => '2027-01-11');
   try {

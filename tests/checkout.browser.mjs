@@ -54,6 +54,21 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
 });
 
+test('weekly comparison shows preventable conflicts and the preserved approval in Chrome', async (t) => {
+  const page = await openDesk(t);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Compare weekly allocations' }).click();
+  const result = page.locator('#compare-week-results');
+  await result.getByRole('heading', { name: /2 preventable conflicts/ }).waitFor();
+  assert.match(await result.innerText(), /First come: 5 approved · With swaps: 7 approved/);
+  assert.equal(await result.getByText(/Preserves PC-A01/).count(), 2);
+  await result.getByText('Inspect every request and outcome').click();
+  await result.getByText(/Scalable duplicate.*still blocked/).waitFor();
+  if (process.env.FEATURE_SCREENSHOTS) {
+    await page.locator('#planner').screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-weekly-what-if.png` });
+  }
+});
+
 for (const width of [1280, 390]) {
   test(`one-click judge week demonstrates a computed swap at ${width}px`, async (t) => {
     const page = await openDesk(t);
