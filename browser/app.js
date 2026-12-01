@@ -4,6 +4,7 @@ const pending = new Map();
 let next = 0;
 let busy = false;
 let canUseDesk = false;
+let stockDraft = null;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -140,6 +141,16 @@ function render({ kits, selected, reservations, decision, persistent }) {
   $('decision').replaceChildren(card);
 }
 
+function showStockReport(report, text) {
+  stockDraft = report?.errors.length === 0 ? text : null;
+  $('stock-summary').textContent = !report ? '' : report.errors.length
+    ? 'CSV not imported. Fix these errors and check it again.'
+    : `Ready to import: ${report.newAssets} new assets, ${report.newAssignments} new kit assignments, ${report.unchangedAssignments} existing assignments. Nothing has changed yet.`;
+  $('stock-errors').replaceChildren(...(report?.errors ?? []).map((error) => el('li', error)));
+  $('stock-errors').hidden = !report?.errors.length;
+  $('apply-stock').hidden = stockDraft === null;
+}
+
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
   busy = true;
@@ -156,10 +167,13 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else if (op === 'previewReturn') {
       renderReservations(result.reservations, result.returnPreview);
+    } else if (op === 'previewStock') {
+      showStockReport(result, value);
     } else {
       render(result);
       canUseDesk = true;
       $('notice').textContent = result.message ?? '';
+      if (op === 'csv' || op === 'json' || op === 'reset') showStockReport(null);
     }
   } catch (error) {
     $('notice').textContent = error.message;
@@ -170,11 +184,16 @@ async function perform(op = 'view', value, kit = $('kit').value) {
   } finally {
     busy = false;
     if (canUseDesk) document.querySelectorAll('button, select, input').forEach((node) => { node.disabled = false; });
+    $('apply-stock').disabled = stockDraft === null;
   }
 }
 
 $('kit').addEventListener('change', () => perform());
 $('export').addEventListener('click', () => perform('export'));
+$('file').addEventListener('change', () => showStockReport(null));
+$('apply-stock').addEventListener('click', () => {
+  if (stockDraft !== null) void perform('csv', stockDraft);
+});
 $('reset').addEventListener('click', () => {
   if (confirm('Replace this browser catalog and all reservations with the sample?')) perform('reset');
 });
@@ -186,7 +205,11 @@ $('import').addEventListener('click', async () => {
   }
   const csv = /\.csv$/i.test(file.name);
   if (!csv && !confirm('Replace this browser catalog and all reservations?')) return;
-  try { await perform(csv ? 'csv' : 'json', await file.text()); }
+  showStockReport(null);
+  try {
+    const text = await file.text();
+    if ($('file').files[0] === file) await perform(csv ? 'previewStock' : 'json', text);
+  }
   catch (error) { $('notice').textContent = error.message; }
 });
 perform();

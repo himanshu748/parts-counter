@@ -1,4 +1,4 @@
-import { addStock, links, validReturnDate, validate } from './catalog.js';
+import { addStock, links, stockImportPlan, validReturnDate, validate } from './catalog.js';
 
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -170,5 +170,9 @@ export function desk(db, queries, today = localDate) {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
     replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt,
     importStock: (text) => replace(addStock(text, snapshot())),
+    previewStock(text) {
+      const { catalog: _, ...report } = stockImportPlan(text, snapshot());
+      return report;
+    },
   };
 }

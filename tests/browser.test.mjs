@@ -116,6 +116,40 @@ test('a return preview excludes a second hold and already-ready alternatives', (
   } finally { db.free(); }
 });
 
+test('stock preview collects bad rows and reports new versus existing assignments without writes', () => {
+  const { db, counter } = fixture();
+  try {
+    const before = counter.snapshot();
+    const header = 'kit_id,item_id,model_id\n';
+    const bad = header + [
+      'ANNEX,H-02B,HUB-3',
+      'missing,X,HUB-3',
+      'ANNEX,X,unknown',
+      'ADAPTER,H-02B,CAP-A',
+      'ANNEX,H-02B,HUB-3',
+      'ANNEX,,HUB-3',
+    ].join('\n');
+    const expected = [
+      'CSV row 3: unknown kit missing.',
+      'CSV row 4: unknown model unknown.',
+      'CSV row 5: H-02B already belongs to model HUB-3.',
+      'CSV row 6: repeated kit and item pair.',
+      'CSV row 7: expected three nonempty fields.',
+    ];
+    assert.deepEqual(counter.previewStock(bad), { errors: expected });
+    assert.throws(() => counter.importStock(bad), { message: expected.join('\n') });
+    const clean = header + 'ANNEX,H-02B,HUB-3\nADAPTER,H-02B,HUB-3\nANNEX,H-02,HUB-3';
+    assert.deepEqual(counter.previewStock(clean), {
+      errors: [], newAssets: 1, newAssignments: 2, unchangedAssignments: 1,
+    });
+    assert.deepEqual(counter.snapshot(), before);
+    counter.importStock(clean);
+    assert.deepEqual(counter.previewStock(clean), {
+      errors: [], newAssets: 0, newAssignments: 0, unchangedAssignments: 3,
+    });
+  } finally { db.free(); }
+});
+
 test('a readiness receipt distinguishes an observed stock blocker from an unchanged approval', () => {
   const { db, counter } = fixture();
   try {
