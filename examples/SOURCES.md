@@ -11,3 +11,14 @@ ID, and proposed checkout workflow are example values. The source does not
 verify live inventory, software, host compatibility, or approvals, so this
 import intentionally returns **Compatibility unknown**. Populate local asset
 IDs and add an approval only after reviewing exact combination evidence.
+
+## Weekly allocation replay
+
+`week-wikimania.csv` uses eight session titles from the
+[Wikimania 2024 program](https://wikimania.wikimedia.org/wiki/2024:Program)
+([contributors](https://wikimania.wikimedia.org/w/index.php?title=2024:Program&action=history),
+CC BY-SA 4.0). These are real sessions, not real checkout records. The loan
+windows, kit requests, stock, and compatibility records are modeled; they do
+not assert that these sessions borrowed equipment. Both allocations process
+the same rows by loan start, then request ID. The alternative looks for an
+approved free route for a blocked row without moving earlier allocations.

@@ -38,6 +38,20 @@ async function judgeWeek(sample, queries) {
   }
 }
 ready.catch(() => {});
+async function compareWeek(sample, queries) {
+  const [stock, csv] = await Promise.all([asset('week-stock.csv', 'text'), asset('week-wikimania.csv', 'text')]);
+  const start = parseBookings(csv).map(row => row.start).sort()[0];
+  const db = new RelateDb();
+  try {
+    const trial = desk(db, queries, () => start);
+    trial.replace(sample, []);
+    trial.importStock(stock);
+    trial.importBookings(csv, start);
+    return trial.compareWeek(start);
+  } finally {
+    db.free();
+  }
+}
 let queue = Promise.resolve();
 self.onmessage = ({ data }) => {
   queue = queue.then(async () => {
@@ -52,6 +66,10 @@ self.onmessage = ({ data }) => {
       else if (op === 'reset') { counter.replace(sample); message = 'Restored the sample catalog.'; }
       else if (op === 'judgeWeek') {
         self.postMessage({ id, result: await judgeWeek(sample, queries) });
+        return;
+      }
+      else if (op === 'compareWeek') {
+        self.postMessage({ id, result: await compareWeek(sample, queries) });
         return;
       }
       else if (op === 'importBookings') {

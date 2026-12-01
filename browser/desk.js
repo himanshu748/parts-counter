@@ -134,6 +134,35 @@ export function desk(db, queries, today = localDate) {
     return planWeek(weekRange(start), bookings());
   }
 
+  function compareWeek(start = today()) {
+    const range = weekRange(start);
+    const requests = bookings().filter(row => overlap(row, range));
+    function allocate(allowSwap) {
+      const accepted = [];
+      return requests.map(request => {
+        const routes = approvedRoutes(request.kit);
+        const preferred = routes.find(route => route.capture === request.capture && route.adapter === request.adapter);
+        const candidates = allowSwap ? [preferred, ...routes.filter(route => route !== preferred)] : [preferred];
+        const probe = row => planWeek(range, [...accepted, row]).bookings.at(-1);
+        const blockedBy = probe(request).conflicts;
+        for (const route of candidates) {
+          const row = { ...request, capture: route.capture, adapter: route.adapter };
+          if (probe(row).conflicts.length) continue;
+          accepted.push(row);
+          return { ...row, approval: route.approval, evidence: route.evidence, original: request,
+            originalApproval: preferred.approval, blockedBy };
+        }
+        return { ...request, approval: null, blockedBy };
+      });
+    }
+    const first = allocate(false);
+    const alternative = allocate(true);
+    return { ...range, first, alternative,
+      preventable: first.filter((row, i) => !row.approval && alternative[i].approval),
+      swaps: alternative.filter(row => row.approval && (row.capture !== row.original.capture || row.adapter !== row.original.adapter)),
+    };
+  }
+
   function previewSwap(start, id, swap) {
     const range = weekRange(start);
     const rows = bookings();
@@ -276,7 +305,7 @@ export function desk(db, queries, today = localDate) {
 
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week, previewSwap,
+    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week, previewSwap, compareWeek,
     importStock: (text) => replace(addStock(text, snapshot()), bookings()),
     previewStock(text) {
       const { catalog: _, ...report } = stockImportPlan(text, snapshot());

@@ -208,6 +208,47 @@ function renderJudgeWeek({ before, after, swap, booking }) {
   );
 }
 
+function renderComparison({ start, due, first, alternative, preventable, swaps }) {
+  const stock = row => [row.capture, row.adapter].filter(Boolean).join(' + ');
+  const source = el('a', 'Wikimania 2024 public program');
+  source.href = 'https://wikimania.wikimedia.org/wiki/2024:Program';
+  const provenance = el('p', 'Source: ');
+  provenance.append(source, '. Session names are real; loan dates, stock, and approvals are modeled. No desk data changes.');
+  const conflicts = el('ul');
+  for (const row of preventable) {
+    for (const blocker of row.blockedBy) {
+      conflicts.append(el('li', `${row.id} vs. ${blocker.id} · ${blocker.items.join(', ') || 'same kit'}`));
+    }
+  }
+  const changes = el('ul');
+  for (const row of swaps) {
+    const line = el('li', `${row.id}: ${stock(row.original)} → ${stock(row)} · ${row.originalApproval === row.approval ? `Preserves ${row.approval}` : `${row.originalApproval} → approved by ${row.approval}`}`);
+    const href = evidence(row.evidence);
+    if (href) {
+      const link = el('a', 'Approval evidence');
+      link.href = href;
+      line.append(' · ', link);
+    }
+    changes.append(line);
+  }
+  const allocations = el('details');
+  allocations.append(el('summary', 'Inspect every request and outcome'));
+  const outcomes = el('ul');
+  first.forEach((row, i) => {
+    const next = alternative[i];
+    outcomes.append(el('li', `${row.id}: ${row.approval ? stock(row) : 'blocked'} → ${next.approval ? `${stock(next)} (${next.approval})` : 'still blocked'}`));
+  });
+  allocations.append(outcomes);
+  $('compare-week-results').replaceChildren(
+    el('h3', 'First come vs. approval-backed swaps'),
+    el('p', `${start} to ${due} · ${first.length} requests · oldest start first (ties by request ID)`),
+    provenance,
+    el('p', `First come: ${first.filter(row => row.approval).length} approved · With swaps: ${alternative.filter(row => row.approval).length} approved`),
+    el('h4', `${preventable.length} preventable conflicts (blocked requests recovered)`), conflicts,
+    el('h4', 'Swaps and approvals preserved'), changes, allocations,
+  );
+}
+
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
   busy = true;
@@ -230,6 +271,8 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderWeek(result);
     } else if (op === 'judgeWeek') {
       renderJudgeWeek(result);
+    } else if (op === 'compareWeek') {
+      renderComparison(result);
     } else {
       render(result);
       canUseDesk = true;
@@ -238,7 +281,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderWeek(await request('week', $('week-start').value));
     }
   } catch (error) {
-    $(op === 'judgeWeek' ? 'judge-week-results' : op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
+    $(op === 'compareWeek' ? 'compare-week-results' : op === 'judgeWeek' ? 'judge-week-results' : op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
     if (!canUseDesk) {
       $('storage').textContent = 'Desk unavailable · Close other desk tabs and reload.';
       $('decision').replaceChildren();
@@ -252,6 +295,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
 
 $('week-start').addEventListener('change', () => perform('week', $('week-start').value));
 $('judge-week').addEventListener('click', () => perform('judgeWeek'));
+$('compare-week').addEventListener('click', () => perform('compareWeek'));
 $('week-import').addEventListener('click', async () => {
   const file = $('week-file').files[0];
   if (!file || !/\.csv$/i.test(file.name) || file.size > 128 * 1024) {
