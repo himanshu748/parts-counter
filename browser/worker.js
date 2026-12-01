@@ -1,6 +1,7 @@
 import init, { RelateDb } from './vendor/relate.js';
 import { desk } from './desk.js';
 import { parseBookings } from './catalog.js';
+import { bixiLoans } from './bixi.js';
 
 async function asset(path, format = 'json') {
   const response = await fetch(new URL(path, import.meta.url));
@@ -39,15 +40,15 @@ async function judgeWeek(sample, queries) {
 }
 ready.catch(() => {});
 async function compareWeek(sample, queries) {
-  const [stock, csv] = await Promise.all([asset('week-stock.csv', 'text'), asset('week-wikimania.csv', 'text')]);
-  const start = parseBookings(csv).map(row => row.start).sort()[0];
+  const [stock, csv] = await Promise.all([asset('week-stock.csv', 'text'), asset('week-bixi.csv', 'text')]);
+  const loans = bixiLoans(csv);
+  const start = loans[0].start.slice(0, 10);
   const db = new RelateDb();
   try {
     const trial = desk(db, queries, () => start);
     trial.replace(sample, []);
     trial.importStock(stock);
-    trial.importBookings(csv, start);
-    return trial.compareWeek(start);
+    return trial.compareWeek(start, loans);
   } finally {
     db.free();
   }

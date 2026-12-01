@@ -22,10 +22,16 @@ async function openDesk(t) {
     }
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  let browser;
+  t.after(async () => {
+    try {
+      await browser?.close();
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
   const executablePath = process.env.CHROME_PATH;
-  const browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
-  t.after(() => browser.close());
+  browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
   const page = await browser.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.getByRole('button', { name: /Reserve all listed items/ }).waitFor();
@@ -59,13 +65,15 @@ test('weekly comparison shows preventable conflicts and the preserved approval i
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'Compare weekly allocations' }).click();
   const result = page.locator('#compare-week-results');
-  await result.getByRole('heading', { name: /2 preventable conflicts/ }).waitFor();
-  assert.match(await result.innerText(), /First come: 5 approved · With swaps: 7 approved/);
-  assert.equal(await result.getByText(/Preserves PC-A01/).count(), 2);
+  await result.getByRole('heading', { name: /3 preventable conflicts/ }).waitFor();
+  await result.getByRole('link', { name: 'BIXI Montréal public checkout records' }).waitFor();
+  assert.equal(await result.getByRole('link', { name: 'CC BY 4.0' }).getAttribute('href'), 'CC-BY-4.0.txt');
+  assert.match(await result.innerText(), /First come: 18 approved · With swaps: 21 approved/);
+  assert.equal(await result.getByText(/Preserves PC-A01/).count(), 3);
   await result.getByText('Inspect every request and outcome').click();
-  await result.getByText(/Scalable duplicate.*still blocked/).waitFor();
+  await result.getByText(/BIXI #7 · 2014-04-15 00:05.*still blocked/).waitFor();
   if (process.env.FEATURE_SCREENSHOTS) {
-    await page.locator('#planner').screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-weekly-what-if.png` });
+    await page.locator('#planner').screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-real-checkouts.png` });
   }
 });
 

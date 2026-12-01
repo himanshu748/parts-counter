@@ -14,11 +14,20 @@ IDs and add an approval only after reviewing exact combination evidence.
 
 ## Weekly allocation replay
 
-`week-wikimania.csv` uses eight session titles from the
-[Wikimania 2024 program](https://wikimania.wikimedia.org/wiki/2024:Program)
-([contributors](https://wikimania.wikimedia.org/w/index.php?title=2024:Program&action=history),
-CC BY-SA 4.0). These are real sessions, not real checkout records. The loan
-windows, kit requests, stock, and compatibility records are modeled; they do
-not assert that these sessions borrowed equipment. Both allocations process
-the same rows by loan start, then request ID. The alternative looks for an
-approved free route for a blocked row without moving earlier allocations.
+`week-bixi.csv` is an adapted extract of
+[Historique des déplacements](https://donnees.montreal.ca/dataset/bixi-historique-des-deplacements)
+by **BIXI Montréal**, under [CC BY 4.0](CC-BY-4.0.txt). The
+[2014 source ZIP](https://cdn.bixi.com/wp-content/uploads/2023/06/Historique-BIXI-2014.zip)
+has SHA-256 `ee111ca0d141f8845d6416e5491a171d9a234ae4c6bbb2fb73b400460ed24a00`.
+From `BixiMontrealRentals2014/OD_2014-04.csv`, the extract keeps all checkouts
+from station 6214 between April 15–21, 2014, with local starts before 06:00.
+It adds the one-based line number (header is line 1) and retains only the
+start/return times and station codes. Timestamps retain the source's minute
+precision; a return at the same minute as a checkout does not overlap it.
+
+Both allocations use the same 22 actual lending windows, ordered by checkout
+time and then by source row. The browser alternates the two fixture camera kits
+in that order; the kit assignments, stock, compatibility approvals, and policy
+outcomes are simulated. They describe neither BIXI inventory nor actual BIXI
+approvals. First-come uses the preferred route only; the alternative checks
+approved stocked routes without moving earlier allocations.

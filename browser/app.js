@@ -210,10 +210,12 @@ function renderJudgeWeek({ before, after, swap, booking }) {
 
 function renderComparison({ start, due, first, alternative, preventable, swaps }) {
   const stock = row => [row.capture, row.adapter].filter(Boolean).join(' + ');
-  const source = el('a', 'Wikimania 2024 public program');
-  source.href = 'https://wikimania.wikimedia.org/wiki/2024:Program';
+  const source = el('a', 'BIXI Montréal public checkout records');
+  source.href = 'https://donnees.montreal.ca/dataset/bixi-historique-des-deplacements';
+  const license = el('a', 'CC BY 4.0');
+  license.href = 'CC-BY-4.0.txt';
   const provenance = el('p', 'Source: ');
-  provenance.append(source, '. Session names are real; loan dates, stock, and approvals are modeled. No desk data changes.');
+  provenance.append(source, ' (', license, '). Station 6214, departures before 06:00 local time. Checkout and return times are real; camera kit assignments, stock and approvals are modeled. This is not a reconstruction of BIXI operations. No desk data changes.');
   const conflicts = el('ul');
   for (const row of preventable) {
     for (const blocker of row.blockedBy) {
@@ -236,12 +238,12 @@ function renderComparison({ start, due, first, alternative, preventable, swaps }
   const outcomes = el('ul');
   first.forEach((row, i) => {
     const next = alternative[i];
-    outcomes.append(el('li', `${row.id}: ${row.approval ? stock(row) : 'blocked'} → ${next.approval ? `${stock(next)} (${next.approval})` : 'still blocked'}`));
+    outcomes.append(el('li', `${row.id} · ${row.start} → ${row.due} · station ${row.from} → ${row.to}: ${row.approval ? stock(row) : 'blocked'} → ${next.approval ? `${stock(next)} (${next.approval})` : 'still blocked'}`));
   });
   allocations.append(outcomes);
   $('compare-week-results').replaceChildren(
     el('h3', 'First come vs. approval-backed swaps'),
-    el('p', `${start} to ${due} · ${first.length} requests · oldest start first (ties by request ID)`),
+    el('p', `${start} to ${due} · ${first.length} checkouts · oldest start first (ties by source row)`),
     provenance,
     el('p', `First come: ${first.filter(row => row.approval).length} approved · With swaps: ${alternative.filter(row => row.approval).length} approved`),
     el('h4', `${preventable.length} preventable conflicts (blocked requests recovered)`), conflicts,

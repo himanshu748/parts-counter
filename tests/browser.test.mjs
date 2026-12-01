@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initSync, RelateDb } from '@relate/relate-wasm';
 import { desk } from '../browser/desk.js';
+import { bixiLoans } from '../browser/bixi.js';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 initSync({ module: await readFile(new URL(import.meta.resolve('@relate/relate-wasm/relate_bg.wasm'))) });
@@ -49,21 +50,29 @@ test('the graph week planner reports inclusive overlaps and evidence-backed free
   }
 });
 
-test('weekly allocation recovers two requests without replacing their approval or changing the desk', async () => {
-  const { db, counter } = fixture(() => '2024-08-07');
+test('weekly allocation replays real checkout windows without replacing approvals or changing the desk', async () => {
+  const start = '2014-04-15';
+  const { db, counter } = fixture(() => start);
   try {
     counter.importStock(await read('examples/week-stock.csv'));
-    const before = counter.importBookings(await read('examples/week-wikimania.csv'));
-    const plan = counter.compareWeek(before.start);
-    assert.equal(plan.first.length, 8);
-    assert.equal(plan.first.filter(row => row.approval).length, 5);
-    assert.equal(plan.alternative.filter(row => row.approval).length, 7);
-    assert.deepEqual(plan.preventable.map(row => row.blockedBy[0].items), [['H-02'], ['H-02']]);
+    const loans = bixiLoans(await read('examples/week-bixi.csv'));
+    const before = counter.week(start);
+    const plan = counter.compareWeek(start, loans);
+    assert.equal(plan.first.length, 22);
+    assert.equal(plan.first.filter(row => row.approval).length, 18);
+    assert.equal(plan.alternative.filter(row => row.approval).length, 21);
+    assert.deepEqual(plan.preventable.map(row => row.blockedBy[0].items), [['H-02'], ['H-02'], ['H-02']]);
     assert.deepEqual(plan.swaps.map(row => [row.original.adapter, row.adapter, row.originalApproval, row.approval]), [
       ['H-02', 'H-04', 'PC-A01', 'PC-A01'], ['H-02', 'H-04', 'PC-A01', 'PC-A01'],
+      ['H-02', 'H-04', 'PC-A01', 'PC-A01'],
     ]);
-    assert.equal(plan.alternative.find(row => row.id.startsWith('Scalable')).approval, null);
-    assert.deepEqual(counter.week(before.start), before);
+    assert.equal(plan.alternative.find(row => row.id === 'BIXI #7').approval, null);
+    const lastCheckout = plan.first.find(row => row.id === 'BIXI #22098');
+    const nextCheckout = plan.first.find(row => row.id === 'BIXI #22110');
+    assert.equal(lastCheckout.due, '2014-04-20 00:54');
+    assert.equal(nextCheckout.start, lastCheckout.due);
+    assert.equal(nextCheckout.approval, 'PC-A01');
+    assert.deepEqual(counter.week(start), before);
   } finally {
     db.free();
   }

@@ -5,13 +5,13 @@ const dist = new URL('dist/', root);
 const pkg = new URL('node_modules/@relate/relate-wasm/', root);
 await mkdir(dist, { recursive: true });
 await cp(pkg, new URL('vendor/', dist), { recursive: true });
-for (const name of ['index.html', 'style.css', 'app.js', 'worker.js', 'desk.js', 'catalog.js']) {
+for (const name of ['index.html', 'style.css', 'app.js', 'worker.js', 'desk.js', 'catalog.js', 'bixi.js']) {
   await cp(new URL(`browser/${name}`, root), new URL(name, dist));
 }
 await cp(new URL('fixtures/catalog.json', root), new URL('catalog.json', dist));
 await cp(new URL('fixtures/evidence.md', root), new URL('evidence.md', dist));
 await cp(new URL('examples/stock.csv', root), new URL('stock-example.csv', dist));
-for (const name of ['week-stock.csv', 'week-example.csv', 'week-wikimania.csv']) {
+for (const name of ['week-stock.csv', 'week-example.csv', 'week-bixi.csv', 'CC-BY-4.0.txt']) {
   await cp(new URL(`examples/${name}`, root), new URL(name, dist));
 }
 const names = ['approvals', 'adapters', 'contention'];
