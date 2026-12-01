@@ -134,16 +134,21 @@ export function desk(db, queries, today = localDate) {
     return planWeek(weekRange(start), bookings());
   }
 
-  function compareWeek(start = today()) {
+  function compareWeek(start = today(), timedRequests) {
     const range = weekRange(start);
-    const requests = bookings().filter(row => overlap(row, range));
+    const intersects = timedRequests ? (a, b) => a.start < b.due && b.start < a.due : overlap;
+    const window = timedRequests
+      ? { start: start + ' 00:00', due: new Date(Date.parse(range.due) + 86_400_000).toISOString().slice(0, 10) + ' 00:00' }
+      : range;
+    const requests = (timedRequests ?? bookings()).filter(row => intersects(row, window));
     function allocate(allowSwap) {
       const accepted = [];
       return requests.map(request => {
         const routes = approvedRoutes(request.kit);
         const preferred = routes.find(route => route.capture === request.capture && route.adapter === request.adapter);
         const candidates = allowSwap ? [preferred, ...routes.filter(route => route !== preferred)] : [preferred];
-        const probe = row => planWeek(range, [...accepted, row]).bookings.at(-1);
+        if (!preferred) throw new Error(`No approved stocked route for ${request.id}.`);
+        const probe = row => planWeek(window, [...accepted, row], intersects).bookings.at(-1);
         const blockedBy = probe(request).conflicts;
         for (const route of candidates) {
           const row = { ...request, capture: route.capture, adapter: route.adapter };
@@ -174,15 +179,15 @@ export function desk(db, queries, today = localDate) {
       booking.id === id ? { ...booking, capture: approved.capture, adapter: approved.adapter } : booking));
   }
 
-  function planWeek(range, rows) {
+  function planWeek(range, rows, intersects = overlap) {
     const current = today();
     const held = run(`
       MATCH (r:Reservation)-[:HOLDS]->(i:Item)
       OPTIONAL MATCH (r)-[:FOR_KIT]->(k:Kit)
       RETURN r.id AS id, r.due_on AS due, i.id AS item, k.id AS kit ORDER BY r.id, i.id`);
     const holdOverlaps = (hold, interval) =>
-      current <= interval.due && (!hold.due || hold.due < current || interval.start <= hold.due);
-    const booked = rows.filter((row) => overlap(row, range));
+      current <= interval.due.slice(0, 10) && (!hold.due || hold.due < current || interval.start.slice(0, 10) <= hold.due);
+    const booked = rows.filter((row) => intersects(row, range));
     const routes = new Map();
     const forKit = (kit) => {
       if (!routes.has(kit)) routes.set(kit, approvedRoutes(kit));
@@ -196,8 +201,8 @@ export function desk(db, queries, today = localDate) {
           start: row.start > range.start ? row.start : range.start,
           due: row.due < range.due ? row.due : range.due,
         };
-        const concurrent = rows.filter((other) => other.id !== row.id && overlap(other, row));
-        const conflicts = concurrent.filter((other) => overlap(other, range))
+        const concurrent = rows.filter((other) => other.id !== row.id && intersects(other, row));
+        const conflicts = concurrent.filter((other) => intersects(other, range))
           .map((other) => ({ id: other.id, kit: other.kit === row.kit,
             items: routeItems(other).filter((item) => items.includes(item)) }))
           .filter((other) => other.kit || other.items.length);
