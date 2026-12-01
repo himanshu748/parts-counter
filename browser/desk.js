@@ -134,6 +134,17 @@ export function desk(db, queries, today = localDate) {
     return planWeek(weekRange(start), bookings());
   }
 
+  function previewSwap(start, id, swap) {
+    const range = weekRange(start);
+    const rows = bookings();
+    const row = planWeek(range, rows).bookings.find((booking) => booking.id === id);
+    const approved = row?.swaps.find((candidate) =>
+      candidate.capture === swap.capture && candidate.adapter === swap.adapter && candidate.approval === swap.approval);
+    if (!approved) throw new Error('This swap is not approved and available.');
+    return planWeek(range, rows.map((booking) =>
+      booking.id === id ? { ...booking, capture: approved.capture, adapter: approved.adapter } : booking));
+  }
+
   function planWeek(range, rows) {
     const current = today();
     const held = run(`
@@ -265,7 +276,7 @@ export function desk(db, queries, today = localDate) {
 
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week,
+    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week, previewSwap,
     importStock: (text) => replace(addStock(text, snapshot()), bookings()),
     previewStock(text) {
       const { catalog: _, ...report } = stockImportPlan(text, snapshot());

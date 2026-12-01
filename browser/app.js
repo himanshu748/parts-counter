@@ -151,11 +151,17 @@ function showStockReport(report, text) {
   $('apply-stock').hidden = stockDraft === null;
 }
 
-function renderWeek({ start, due, bookings, cleared }) {
+function weekSummary({ start, due, bookings }) {
+  return `${start} to ${due} · ${bookings.length} scheduled · ${bookings.filter(({ conflicts }) => conflicts.length).length} with conflicts`;
+}
+
+function renderWeek({ start, cleared, ...plan }) {
   $('week-start').value = start;
-  const results = $('week-results');
-  $('week-status').textContent = cleared ? 'Reservation schedule cleared.'
-    : `${start} to ${due} · ${bookings.length} scheduled · ${bookings.filter(({ conflicts }) => conflicts.length).length} with conflicts`;
+  $('week-status').textContent = cleared ? 'Reservation schedule cleared.' : weekSummary({ start, ...plan });
+  renderBookings($('week-results'), plan.bookings);
+}
+
+function renderBookings(results, bookings) {
   results.replaceChildren();
   for (const row of bookings) {
     const card = el('article', null, row.conflicts.length ? 'not-ready' : '');
@@ -183,6 +189,25 @@ function renderWeek({ start, due, bookings, cleared }) {
   }
 }
 
+function renderJudgeWeek({ before, after, swap, booking }) {
+  const results = $('judge-week-results');
+  const original = el('details');
+  original.open = true;
+  const repaired = el('details');
+  const booked = el('div', null, 'judge-bookings');
+  const resolved = el('div', null, 'judge-bookings');
+  original.append(el('summary', 'Before swap · ' + weekSummary(before)), booked);
+  repaired.append(el('summary', 'After swap · ' + weekSummary(after)), resolved);
+  renderBookings(booked, before.bookings);
+  renderBookings(resolved, after.bookings);
+  results.replaceChildren(
+    el('p', 'Example CSVs imported into a separate Relate graph. Your desk is unchanged.'),
+    el('p', `${booking}: ${[swap.capture, swap.adapter].filter(Boolean).join(' + ')} · ${swap.approval}`),
+    original,
+    repaired,
+  );
+}
+
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
   busy = true;
@@ -203,6 +228,8 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       showStockReport(result, value);
     } else if (op === 'week' || op === 'importBookings') {
       renderWeek(result);
+    } else if (op === 'judgeWeek') {
+      renderJudgeWeek(result);
     } else {
       render(result);
       canUseDesk = true;
@@ -211,7 +238,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderWeek(await request('week', $('week-start').value));
     }
   } catch (error) {
-    $(op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
+    $(op === 'judgeWeek' ? 'judge-week-results' : op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
     if (!canUseDesk) {
       $('storage').textContent = 'Desk unavailable · Close other desk tabs and reload.';
       $('decision').replaceChildren();
@@ -224,6 +251,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
 }
 
 $('week-start').addEventListener('change', () => perform('week', $('week-start').value));
+$('judge-week').addEventListener('click', () => perform('judgeWeek'));
 $('week-import').addEventListener('click', async () => {
   const file = $('week-file').files[0];
   if (!file || !/\.csv$/i.test(file.name) || file.size > 128 * 1024) {

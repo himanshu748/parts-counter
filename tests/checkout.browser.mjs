@@ -54,6 +54,22 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
 });
 
+for (const width of [1280, 390]) {
+  test(`one-click judge week demonstrates a computed swap at ${width}px`, async (t) => {
+    const page = await openDesk(t);
+    await page.setViewportSize({ width, height: 844 });
+    const week = page.locator('#judge-week-results');
+    await page.getByRole('button', { name: 'Load judge week' }).click();
+    await week.getByText('Intake workshop: H-02', { exact: true }).waitFor();
+    await week.getByText('Annex archive: A-05 + H-04 · PC-A01', { exact: true }).waitFor();
+    await week.getByText(/After swap .*0 with conflicts/).click();
+    await week.locator('details').last().getByText('No conflict this week.').first().waitFor();
+    assert.equal(await page.locator('#week-results article').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.FEATURE_SCREENSHOTS) await week.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-judge-week-${width}.png` });
+  });
+}
+
 test('a header-only schedule clears bookings but leaves active checkouts alone', async (t) => {
   const page = await openDesk(t);
   await page.getByRole('button', { name: /Reserve all listed items/ }).click();
