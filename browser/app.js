@@ -104,6 +104,7 @@ function render({ kits, selected, reservations, decision, persistent }) {
       card.append(disclosure);
     }
   } else card.append(el('p', 'No approval connects this host, capability, and stocked capture model.'));
+  card.append(act('Download current readiness receipt', () => perform('readiness')));
   $('decision').replaceChildren(card);
 }
 
@@ -114,11 +115,11 @@ async function perform(op = 'view', value, kit = $('kit').value) {
   $('notice').textContent = '';
   try {
     const result = await request(op, value, kit);
-    if (op === 'export') {
+    if (op === 'export' || op === 'readiness') {
       const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
       const download = el('a');
       download.href = url;
-      download.download = 'parts-counter-catalog.json';
+      download.download = op === 'export' ? 'parts-counter-catalog.json' : 'parts-counter-readiness.json';
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } else {

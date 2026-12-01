@@ -12,6 +12,13 @@ Alternatively, while the shared adapter is held, import a stock CSV with
 Annex selects the free unit; **Other approved stock combinations** still
 shows the held unit and its approval evidence.
 
+Use **Download current readiness receipt** before and after the checkout to
+keep the decision for the selected kit: its current status, chosen approval
+and citation, alternative combinations, and holders for reserved items in any
+of those combinations. The receipt is a read-only snapshot, not a new
+reservation, a catalog export, or
+proof that any imported approval is valid.
+
 The static demo runs Relate WASM 1.4.0 in a dedicated worker and uses the
 same decision Cypher as the Python desk. Catalog JSON and stock CSV imports,
 reservations, and returns stay in the browser's private storage (OPFS);

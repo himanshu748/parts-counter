@@ -51,6 +51,44 @@ test('a free approved substitute becomes the selected route and the held one kee
   } finally { db.free(); }
 });
 
+test('a readiness receipt distinguishes an observed stock blocker from an unchanged approval', () => {
+  const { db, counter } = fixture();
+  try {
+    const before = counter.readinessReceipt('ANNEX');
+    assert.equal(before.kit.id, 'ANNEX');
+    assert.equal(before.status, 'ready');
+    const holder = counter.checkout('ADAPTER');
+    const blocked = counter.readinessReceipt('ANNEX');
+    assert.equal(blocked.status, 'not-ready');
+    assert.equal(blocked.loan, null);
+    assert.equal(blocked.route.approval, before.route.approval);
+    assert.equal(blocked.route.evidence, before.route.evidence);
+    assert.deepEqual(blocked.route.blocked, ['H-02 is reserved']);
+    assert.ok(blocked.sharing.some(({ item, kit, held_by }) => item === 'H-02' && kit === 'ADAPTER' && held_by === holder));
+    assert.deepEqual(blocked.holders, [{ item: 'H-02', held_by: holder }]);
+    counter.release(holder);
+    assert.deepEqual(counter.readinessReceipt('ANNEX'), before);
+    const unknown = counter.readinessReceipt('UNKNOWN');
+    assert.equal(unknown.status, 'unknown');
+    assert.equal(unknown.route, null);
+    assert.throws(() => counter.readinessReceipt('missing'), /No such kit/);
+  } finally { db.free(); }
+});
+
+test('a receipt names the holder of a reserved alternative even when its selected stock is free', () => {
+  const { db, counter } = fixture();
+  try {
+    const holder = counter.checkout('ADAPTER');
+    counter.importStock('kit_id,item_id,model_id\nANNEX,H-02B,HUB-3');
+    const receipt = counter.readinessReceipt('ANNEX');
+    assert.equal(receipt.status, 'ready');
+    assert.equal(receipt.route.adapter, 'H-02B');
+    assert.equal(receipt.alternatives[0].adapter, 'H-02');
+    assert.deepEqual(receipt.alternatives[0].blocked, ['H-02 is reserved']);
+    assert.deepEqual(receipt.holders, [{ item: 'H-02', held_by: holder }]);
+  } finally { db.free(); }
+});
+
 test('JSON and CSV import are generic and invalid rows leave the previous catalog intact', async () => {
   const { db, counter } = fixture();
   try {
