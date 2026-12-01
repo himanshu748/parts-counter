@@ -12,6 +12,12 @@ export const links = {
 const object = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 const owns = (map, key) => Object.hasOwn(map, key);
 
+export function validReturnDate(value) {
+  if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith('0000')) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
+}
+
 export function validate(input) {
   if (!object(input) || !Array.isArray(input.Kit) || (input.links !== undefined && !object(input.links))) {
     throw new Error('Catalog must be a JSON object with a Kit array and optional links object.');
@@ -31,7 +37,8 @@ export function validate(input) {
     ids[label] = new Map();
     out[label] = rows.map((row, i) => {
       const loc = `${label}[${i + 1}]`;
-      if (!object(row) || Object.keys(row).some((key) => !required.includes(key))) throw new Error(`${loc}: unexpected row fields.`);
+      if (!object(row) || Object.keys(row).some((key) => !required.includes(key) && !(label === 'Reservation' && key === 'due_on'))) throw new Error(`${loc}: unexpected row fields.`);
+      if (label === 'Reservation' && owns(row, 'due_on') && !validReturnDate(row.due_on)) throw new Error(`${loc}.due_on: expected a valid YYYY-MM-DD return date.`);
       for (const key of required) {
         if (typeof row[key] !== 'string' || !row[key].trim()) throw new Error(`${loc}.${key}: expected nonempty text.`);
       }

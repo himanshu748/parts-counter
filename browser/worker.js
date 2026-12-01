@@ -23,7 +23,7 @@ self.onmessage = ({ data }) => {
     try {
       const { counter, persistent, sample } = await ready;
       let message;
-      if (op === 'checkout') message = `Reserved every required item under ${counter.checkout(kit)}.`;
+      if (op === 'checkout') message = `Reserved every required item under ${counter.checkout(kit, value)}.`;
       else if (op === 'release') { counter.release(value); message = `Released ${value}.`; }
       else if (op === 'json') { counter.replace(JSON.parse(value)); message = 'Imported catalog.'; }
       else if (op === 'csv') { counter.importStock(value); message = 'Added stock without changing approvals.'; }

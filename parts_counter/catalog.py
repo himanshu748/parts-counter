@@ -1,6 +1,7 @@
 """JSON catalog contract, validation, and graph import/export."""
 
 from collections import Counter
+from datetime import date
 
 NODE_FIELDS = {
     "Kit": ("id", "name"),
@@ -50,7 +51,8 @@ def validate(data):
             if not isinstance(row, dict):
                 errors.append(f"{loc}: expected an object.")
                 continue
-            for key in row.keys() - set(fields):
+            optional = {"due_on"} if label == "Reservation" else set()
+            for key in row.keys() - (set(fields) | optional):
                 errors.append(f"{loc}.{key}: unsupported field.")
             if any(not isinstance(row.get(f), str) or not row[f].strip() for f in fields):
                 for field in fields:
@@ -67,6 +69,15 @@ def validate(data):
             if label == "Approval" and row["route"] not in ("direct", "adapter"):
                 errors.append(f"{loc}.route: expected direct or adapter.")
             selected = {field: row[field] for field in fields}
+            if "due_on" in optional and "due_on" in row:
+                value = row["due_on"]
+                try:
+                    if date.fromisoformat(value).isoformat() != value:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    errors.append(f"{loc}.due_on: expected a valid YYYY-MM-DD return date.")
+                else:
+                    selected["due_on"] = value
             clean[label].append(selected)
             ids[label][key] = selected
             positions[label, key] = loc

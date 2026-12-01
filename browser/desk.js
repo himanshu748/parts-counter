@@ -1,6 +1,11 @@
-import { addStock, links, validate } from './catalog.js';
+import { addStock, links, validReturnDate, validate } from './catalog.js';
 
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function localDate() {
+  const now = new Date();
+  return [String(now.getFullYear()).padStart(4, '0'), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+}
 
 export function query(db, cypher, params) {
   const reply = JSON.parse(db.execute(cypher, params ? JSON.stringify(params) : null));
@@ -8,7 +13,7 @@ export function query(db, cypher, params) {
   return reply.rows;
 }
 
-export function desk(db, queries) {
+export function desk(db, queries, today = localDate) {
   const run = (cypher, params) => query(db, cypher, params);
 
   function replace(input) {
@@ -73,10 +78,12 @@ export function desk(db, queries) {
     return { status, route, alternatives: choices.slice(1), items, sharing, loan: active[0]?.loan ?? null };
   }
 
-  function checkout(kit) {
+  function checkout(kit, dueOn = '') {
+    if (dueOn !== '' && (!validReturnDate(dueOn) || dueOn < today())) throw new Error('Choose a valid return date of today or later.');
     const result = check(kit);
     if (result.status !== 'ready') throw new Error('Kit is not ready. No items were reserved.');
     const loan = `loan-${kit}`;
+    const reservation = dueOn ? { id: loan, due_on: dueOn } : { id: loan };
     const rows = run(`
       MATCH (k:Kit {id: $kit})
       WHERE NOT EXISTS { MATCH (:Reservation)-[:FOR_KIT]->(k) }
@@ -86,9 +93,9 @@ export function desk(db, queries) {
       WHERE i.id IN $items AND NOT EXISTS { MATCH (:Reservation)-[:HOLDS]->(i) }
       WITH k, collect(i) AS selected
       WHERE size(selected) = size($items)
-      CREATE (r:Reservation {id: $loan})-[:FOR_KIT]->(k)
+      CREATE (r:Reservation $reservation)-[:FOR_KIT]->(k)
       FOREACH (item IN selected | CREATE (r)-[:HOLDS]->(item))
-      RETURN r.id AS loan`, { kit, loan, items: result.items });
+      RETURN r.id AS loan`, { kit, loan, items: result.items, reservation });
     if (!rows.length) throw new Error('Stock changed. No items were reserved.');
     return loan;
   }
@@ -103,10 +110,13 @@ export function desk(db, queries) {
   function view(kit) {
     const kits = run('MATCH (k:Kit) RETURN k.id AS id, k.name AS name ORDER BY k.name, k.id');
     const selected = kits.find(({ id }) => id === kit) ?? kits[0];
+    const current = today();
     const reservations = run(`
       MATCH (r:Reservation)-[:HOLDS]->(i:Item)
       WITH r, i ORDER BY i.id
-      RETURN r.id AS id, collect(i.id) AS items ORDER BY r.id`);
+      RETURN r.id AS id, r.due_on AS dueOn, collect(i.id) AS items ORDER BY r.id`)
+      .map((row) => ({ ...row, overdue: Boolean(row.dueOn && row.dueOn < current) }))
+      .sort((a, b) => order(a.dueOn ?? '9999-99-99', b.dueOn ?? '9999-99-99') || order(a.id, b.id));
     return { kits, selected, reservations, decision: selected ? check(selected.id) : null };
   }
 

@@ -5,6 +5,17 @@ from pathlib import Path
 from parts_counter import catalog, counter
 
 
+class ReservationDateTests(unittest.TestCase):
+    def test_browser_return_date_is_preserved_in_catalog_validation(self):
+        data = alternate_catalog()
+        data["Reservation"] = [{"id": "browser-loan", "due_on": "2028-02-29"}]
+        data["links"]["HOLDS"] = [["browser-loan", "shared-hub"]]
+        self.assertEqual(catalog.validate(data)["Reservation"], data["Reservation"])
+        data["Reservation"][0]["due_on"] = "2026-02-29"
+        with self.assertRaisesRegex(catalog.CatalogError, "due_on"):
+            catalog.validate(data)
+
+
 def alternate_catalog():
     return {
         "Kit": [{"id": "desk-west", "name": "West Desk"}, {"id": "travel", "name": "Travel Desk"}],
