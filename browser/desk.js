@@ -110,9 +110,19 @@ export function desk(db, queries) {
     return { kits, selected, reservations, decision: selected ? check(selected.id) : null };
   }
 
+  function readinessReceipt(kit) {
+    const selected = run('MATCH (k:Kit {id: $kit}) RETURN k.id AS id, k.name AS name', { kit })[0];
+    if (!selected) throw new Error('No such kit.');
+    return {
+      kind: 'parts-counter-readiness/v1',
+      kit: selected,
+      ...check(kit),
+    };
+  }
+
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, view,
+    replace, snapshot, check, checkout, release, view, readinessReceipt,
     importStock: (text) => replace(addStock(text, snapshot())),
   };
 }

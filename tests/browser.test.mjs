@@ -51,6 +51,29 @@ test('a free approved substitute becomes the selected route and the held one kee
   } finally { db.free(); }
 });
 
+test('a readiness receipt distinguishes an observed stock blocker from an unchanged approval', () => {
+  const { db, counter } = fixture();
+  try {
+    const before = counter.readinessReceipt('ANNEX');
+    assert.equal(before.kit.id, 'ANNEX');
+    assert.equal(before.status, 'ready');
+    const holder = counter.checkout('ADAPTER');
+    const blocked = counter.readinessReceipt('ANNEX');
+    assert.equal(blocked.status, 'not-ready');
+    assert.equal(blocked.loan, null);
+    assert.equal(blocked.route.approval, before.route.approval);
+    assert.equal(blocked.route.evidence, before.route.evidence);
+    assert.deepEqual(blocked.route.blocked, ['H-02 is reserved']);
+    assert.ok(blocked.sharing.some(({ item, kit, held_by }) => item === 'H-02' && kit === 'ADAPTER' && held_by === holder));
+    counter.release(holder);
+    assert.deepEqual(counter.readinessReceipt('ANNEX'), before);
+    const unknown = counter.readinessReceipt('UNKNOWN');
+    assert.equal(unknown.status, 'unknown');
+    assert.equal(unknown.route, null);
+    assert.throws(() => counter.readinessReceipt('missing'), /No such kit/);
+  } finally { db.free(); }
+});
+
 test('JSON and CSV import are generic and invalid rows leave the previous catalog intact', async () => {
   const { db, counter } = fixture();
   try {

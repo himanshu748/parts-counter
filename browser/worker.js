@@ -31,6 +31,9 @@ self.onmessage = ({ data }) => {
       else if (op === 'export') {
         self.postMessage({ id, result: counter.snapshot() });
         return;
+      } else if (op === 'readiness') {
+        self.postMessage({ id, result: counter.readinessReceipt(kit) });
+        return;
       } else if (op !== 'view') throw new Error('Unknown desk operation.');
       self.postMessage({ id, result: { ...counter.view(kit), persistent, message } });
     } catch (error) {
