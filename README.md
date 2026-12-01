@@ -4,6 +4,10 @@
 [Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
 [Relate hackathon entry](https://devpost.com/software/parts-counter)
 
+For the planning demo, skip to the [Week planner walkthrough](#plan-a-week-in-the-browser):
+two dated bookings overlap on H-02, and the planner links Annex's alternate
+kit to approval PC-A01.
+
 Pick **Approved adapter**, reserve both items, then
 follow **Annex digitization** under Shared-stock impact. Returning the shared
 adapter makes Annex ready again without changing compatibility evidence.

@@ -28,6 +28,10 @@ export imports add physical stock without adding approvals. See downstream
 shared-stock dependencies before checkout and filter the durable desk
 history by physical asset.
 
+## Plan a week of reservations
+
+Open the [browser desk](https://himanshu748.github.io/parts-counter/) and use **Week planner** to import dated reservations. The Relate graph finds overlaps on specific inventory units and shows available swaps with their approval citations. In the sample week, two bookings overlap on H-02; approval PC-A01 covers an alternative for Annex.
+
 ## What Relate does
 
 Embedded Relate matches host, mode, model, approval and physical stock in
