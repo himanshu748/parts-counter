@@ -60,6 +60,21 @@ test('a failed week import leaves the previous reservation schedule intact', asy
   }
 });
 
+test('one quoted CSV field cannot impersonate a six-column header and clear a schedule', async () => {
+  const { db, counter } = fixture(() => '2027-01-11');
+  try {
+    const csv = await read('examples/week-example.csv');
+    const saved = counter.importBookings(csv);
+    const [header] = csv.split('\n');
+    assert.throws(() => counter.importBookings(`"${header}"\n`), /Use the header/);
+    assert.deepEqual(counter.week(), saved);
+    const quotedColumns = header.split(',').map((field) => `"${field}"`).join(',');
+    assert.equal(counter.importBookings(quotedColumns).cleared, true);
+  } finally {
+    db.free();
+  }
+});
+
 test('week plans only project active holds from today through their inclusive due date', async () => {
   const { db, counter } = fixture(() => '2027-01-13');
   try {

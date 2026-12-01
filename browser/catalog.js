@@ -119,10 +119,12 @@ function csvRows(text) {
   return rows;
 }
 
+const bookingColumns = ['reservation_id', 'kit_id', 'start_on', 'due_on', 'capture_id', 'adapter_id'];
+
 export function parseBookings(text) {
   const [header = [], ...rows] = csvRows(text);
-  if (header.join(',') !== 'reservation_id,kit_id,start_on,due_on,capture_id,adapter_id') {
-    throw new Error('Use the header reservation_id,kit_id,start_on,due_on,capture_id,adapter_id.');
+  if (header.length !== bookingColumns.length || !bookingColumns.every((name, i) => header[i] === name)) {
+    throw new Error(`Use the header ${bookingColumns.join(',')}.`);
   }
   if (rows.length > 50) throw new Error('The week planner supports up to 50 reservations.');
   const ids = new Set();
