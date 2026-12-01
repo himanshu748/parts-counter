@@ -207,6 +207,10 @@ not history; back up the closed `.rl` to keep both.
 .venv/bin/python -m parts_counter.seed .local/rebuilt.rl
 ```
 
+For the browser desk, run `npm test` and `npm run build && npm run test:browser`.
+The latter uses installed Google Chrome; set `CHROME_PATH` if Chrome is not
+installed in its standard location.
+
 To inspect the original fixture without a working copy, open
 `fixtures/counter.rl` with `relate.connect("fixtures/counter.rl", read_only=True)`
 and run `MATCH (a)-[r]->(b) RETURN a.id, type(r), b.id`. The tests check
