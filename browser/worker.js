@@ -28,6 +28,10 @@ self.onmessage = ({ data }) => {
       else if (op === 'json') { counter.replace(JSON.parse(value)); message = 'Imported catalog.'; }
       else if (op === 'csv') { counter.importStock(value); message = 'Added stock without changing approvals.'; }
       else if (op === 'reset') { counter.replace(sample); message = 'Restored the sample catalog.'; }
+      else if (op === 'previewStock') {
+        self.postMessage({ id, result: counter.previewStock(value) });
+        return;
+      }
       else if (op === 'export') {
         self.postMessage({ id, result: counter.snapshot() });
         return;

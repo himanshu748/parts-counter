@@ -35,6 +35,11 @@ reserve **Approved adapter** and preview its return to see **Annex
 digitization** regain an approved combination using the shared hub. The
 preview uses current approvals and stock, keeps every reservation intact,
 and does not count kits that already have a free approved route.
+For a stock CSV, select **Check CSV / Import JSON** to see the bad CSV
+records by row, or counts of new assets, new kit assignments, and already
+present assignments. The browser does not apply valid rows from a bad file.
+For a clean file, select **Apply stock CSV** to add the stock without
+changing approvals or reservations.
 
 To preview the Pages build locally:
 

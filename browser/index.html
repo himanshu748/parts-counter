@@ -29,10 +29,13 @@
         <label for="file">Choose a JSON or CSV file</label>
         <input id="file" type="file" accept=".json,.csv" disabled>
         <div class="actions">
-          <button id="import" disabled>Import selected file</button>
+          <button id="import" disabled>Check CSV / Import JSON</button>
           <button id="export" disabled>Export catalog</button>
           <button id="reset" disabled>Reset sample</button>
         </div>
+        <p id="stock-summary" role="status"></p>
+        <ul id="stock-errors" hidden></ul>
+        <button id="apply-stock" hidden disabled>Apply stock CSV</button>
       </details>
     </section>
   </div>

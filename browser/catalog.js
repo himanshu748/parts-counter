@@ -119,30 +119,68 @@ function csvRows(text) {
   return rows;
 }
 
-export function addStock(text, snapshot) {
-  const [header = [], ...rows] = csvRows(text);
-  if (header.join(',') !== 'kit_id,item_id,model_id' || !rows.length) {
-    throw new Error('Use a stock sheet with header kit_id,item_id,model_id and at least one row.');
+export function stockImportPlan(text, snapshot) {
+  let parsed;
+  try {
+    parsed = csvRows(text);
+  } catch (error) {
+    return { errors: [error.message] };
+  }
+  const [header = [], ...rows] = parsed;
+  if (header.length !== 3 || header.join(',') !== 'kit_id,item_id,model_id' || !rows.length) {
+    return { errors: ['Use a stock sheet with header kit_id,item_id,model_id and at least one row.'] };
   }
   const updated = structuredClone(snapshot);
   const items = new Map(updated.links.INSTANCE_OF);
+  const kits = new Set(updated.Kit.map(({ id }) => id));
+  const models = new Set(updated.Model.map(({ id }) => id));
+  const assignments = new Set(updated.links.STOCKED_WITH.map((pair) => JSON.stringify(pair)));
   const seen = new Set();
+  const errors = [];
+  let newAssets = 0, newAssignments = 0, unchangedAssignments = 0;
   rows.forEach((row, i) => {
     const loc = `CSV row ${i + 2}`;
-    if (row.length !== 3 || row.some((value) => !value.trim())) throw new Error(`${loc}: expected three nonempty fields.`);
+    if (row.length !== 3 || row.some((value) => !value.trim())) {
+      errors.push(`${loc}: expected three nonempty fields.`);
+      return;
+    }
     const [kit, item, model] = row.map((value) => value.trim());
-    if (!updated.Kit.some(({ id }) => id === kit)) throw new Error(`${loc}: unknown kit ${kit}.`);
-    if (!updated.Model.some(({ id }) => id === model)) throw new Error(`${loc}: unknown model ${model}.`);
-    if (items.has(item) && items.get(item) !== model) throw new Error(`${loc}: ${item} already belongs to another model.`);
     const key = JSON.stringify([kit, item]);
-    if (seen.has(key)) throw new Error(`${loc}: repeated kit and item pair.`);
+    const issue = !kits.has(kit) ? `unknown kit ${kit}.`
+      : !models.has(model) ? `unknown model ${model}.`
+      : items.has(item) && items.get(item) !== model ? `${item} already belongs to model ${items.get(item)}.`
+      : seen.has(key) ? 'repeated kit and item pair.' : null;
+    if (issue) {
+      errors.push(`${loc}: ${issue}`);
+      return;
+    }
     seen.add(key);
     if (!items.has(item)) {
       updated.Item.push({ id: item });
       updated.links.INSTANCE_OF.push([item, model]);
       items.set(item, model);
+      newAssets++;
     }
-    if (!updated.links.STOCKED_WITH.some(([a, b]) => a === kit && b === item)) updated.links.STOCKED_WITH.push([kit, item]);
+    if (assignments.has(key)) {
+      unchangedAssignments++;
+    } else {
+      updated.links.STOCKED_WITH.push([kit, item]);
+      assignments.add(key);
+      newAssignments++;
+    }
   });
-  return validate(updated);
+  if (errors.length) return { errors };
+  return {
+    errors,
+    newAssets,
+    newAssignments,
+    unchangedAssignments,
+    catalog: validate(updated),
+  };
+}
+
+export function addStock(text, snapshot) {
+  const report = stockImportPlan(text, snapshot);
+  if (!report.catalog) throw new Error(report.errors.join('\n'));
+  return report.catalog;
 }
