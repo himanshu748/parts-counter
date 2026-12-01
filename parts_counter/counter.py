@@ -301,14 +301,25 @@ def save_approval(path: Path, approval: str, part: str, host: str, capability: s
         _record(db, "Approval saved", approval, detail=evidence)
 
 
-def save_hold(path: Path, loan: str, items: list[str]) -> None:
+_KEEP_DUE_ON = object()
+
+
+def save_hold(path: Path, loan: str, items: list[str], *, due_on=_KEEP_DUE_ON) -> None:
     with transaction(path) as db:
         if list(db.execute(
             "MATCH (:Reservation {id: $loan})-[:FOR_KIT]->(k:Kit) RETURN k.id", {"loan": loan},
         )):
             raise NotReady("Return this checked-out kit first. Only manual holds can be edited.")
         previous = _held_items(db, loan)
-        _upsert(db, "Reservation", {"id": loan}, {"HOLDS": [[loan, item] for item in items]})
+        if due_on is _KEEP_DUE_ON:
+            dates = db.execute(
+                "MATCH (r:Reservation {id: $loan}) RETURN r.due_on AS due_on", {"loan": loan},
+            )
+            due_on = next(iter(dates), {}).get("due_on")
+        node = {"id": loan}
+        if due_on is not None:
+            node["due_on"] = due_on
+        _upsert(db, "Reservation", node, {"HOLDS": [[loan, item] for item in items]})
         _record(db, "Manual hold saved", loan, (*previous, *items),
                 f"Now holding: {', '.join(items)}")
 
