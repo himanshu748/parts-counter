@@ -10,12 +10,34 @@ const sample = JSON.parse(await read('fixtures/catalog.json'));
 const queries = Object.fromEntries(await Promise.all(['approvals', 'adapters', 'contention'].map(async (k) =>
   [k, await read(`parts_counter/queries/${k}.cypher`)])));
 
-function fixture() {
+function fixture(today) {
   const db = new RelateDb();
-  const counter = desk(db, queries);
+  const counter = desk(db, queries, today);
   counter.replace(sample);
   return { db, counter };
 }
+
+test('return dates round-trip and overdue reservations keep holding shared stock', () => {
+  let today = '2026-12-01';
+  const { db, counter } = fixture(() => today);
+  try {
+    assert.throws(() => counter.checkout('ADAPTER', '2026-02-29'), /valid return date/);
+    assert.throws(() => counter.checkout('ADAPTER', '2026-11-30'), /today or later/);
+    assert.equal(counter.check('ANNEX').status, 'ready');
+    const loan = counter.checkout('ADAPTER', today);
+    assert.equal(counter.view('ANNEX').reservations.find(({ id }) => id === loan).overdue, false);
+    const exported = JSON.parse(JSON.stringify(counter.snapshot()));
+    assert.deepEqual(exported.Reservation.find(({ id }) => id === loan), { id: loan, due_on: today });
+    counter.replace(exported);
+    today = '2026-12-02';
+    assert.equal(counter.view('ANNEX').reservations.find(({ id }) => id === loan).overdue, true);
+    assert.equal(counter.check('ANNEX').status, 'not-ready');
+    counter.release(loan);
+    assert.equal(counter.check('ANNEX').status, 'ready');
+  } finally {
+    db.free();
+  }
+});
 
 test('Relate WASM reproduces the four checked-in outcomes and cross-kit contention', () => {
   const { db, counter } = fixture();

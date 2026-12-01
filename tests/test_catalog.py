@@ -5,6 +5,17 @@ from pathlib import Path
 from parts_counter import catalog, counter
 
 
+class ReservationDateTests(unittest.TestCase):
+    def test_browser_return_date_is_preserved_in_catalog_validation(self):
+        data = alternate_catalog()
+        data["Reservation"] = [{"id": "browser-loan", "due_on": "2028-02-29"}]
+        data["links"]["HOLDS"] = [["browser-loan", "shared-hub"]]
+        self.assertEqual(catalog.validate(data)["Reservation"], data["Reservation"])
+        data["Reservation"][0]["due_on"] = "2026-02-29"
+        with self.assertRaisesRegex(catalog.CatalogError, "due_on"):
+            catalog.validate(data)
+
+
 def alternate_catalog():
     return {
         "Kit": [{"id": "desk-west", "name": "West Desk"}, {"id": "travel", "name": "Travel Desk"}],
@@ -98,3 +109,20 @@ class CatalogTests(unittest.TestCase):
         self.assertIn("links.STOCKED_WITH[5]: unknown Item 'missing-item'.", invalid.exception.errors)
         self.assertIn("Approval[2]: expected 1 FOR_HOST link(s), found 0.", invalid.exception.errors)
         self.assertEqual(counter.export_catalog(self.path), before)
+
+    def test_editing_imported_manual_hold_preserves_return_date(self):
+        data = alternate_catalog()
+        data["Reservation"] = [{"id": "workshop", "due_on": "2028-02-29"}]
+        data["links"]["HOLDS"] = [["workshop", "shared-hub"]]
+        counter.import_catalog(self.path, data)
+
+        counter.save_hold(self.path, "workshop", ["unit-west"])
+        exported = counter.export_catalog(self.path)
+        self.assertEqual(exported["Reservation"], data["Reservation"])
+        self.assertEqual(exported["links"]["HOLDS"], [["workshop", "unit-west"]])
+
+        counter.save_hold(self.path, "workshop", ["unit-west"], due_on="2028-03-01")
+        self.assertEqual(counter.export_catalog(self.path)["Reservation"],
+                         [{"id": "workshop", "due_on": "2028-03-01"}])
+        counter.save_hold(self.path, "workshop", ["unit-west"], due_on=None)
+        self.assertEqual(counter.export_catalog(self.path)["Reservation"], [{"id": "workshop"}])

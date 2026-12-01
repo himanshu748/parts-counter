@@ -66,8 +66,9 @@ function render({ kits, selected, reservations, decision, persistent }) {
   $('storage').textContent = persistent ? 'Relate 1.4.0 · Saved in this browser' : 'Relate 1.4.0 · Temporary session (OPFS unavailable)';
   $('kit').replaceChildren(...kits.map(({ id, name }) => new Option(name, id)));
   $('kit').value = selected?.id ?? '';
-  $('reservations').replaceChildren(...reservations.map(({ id, items }) => {
+  $('reservations').replaceChildren(...reservations.map(({ id, items, dueOn, overdue }) => {
     const row = el('li', `${id} · ${items.join(', ')} `);
+    row.append(el('p', dueOn ? `${overdue ? 'Overdue' : 'Due'}: ${dueOn}` : 'No return date'));
     row.append(act('Return / release', () => perform('release', id)));
     return row;
   }));
@@ -92,7 +93,15 @@ function render({ kits, selected, reservations, decision, persistent }) {
       }
       card.append(list);
     }
-    if (status === 'ready') card.append(act(`Reserve all listed items (${items.length})`, () => perform('checkout')));
+    if (status === 'ready') {
+      const label = el('label', 'Return date (optional)');
+      const date = el('input');
+      date.type = 'date';
+      label.append(date);
+      card.append(label, act(`Reserve all listed items (${items.length})`, () => {
+        if (date.reportValidity()) void perform('checkout', date.value);
+      }));
+    }
     if (alternatives.length) {
       const disclosure = el('details');
       disclosure.append(el('summary', `Other approved stock combinations (${alternatives.length})`));

@@ -25,6 +25,10 @@ reservations, and returns stay in the browser's private storage (OPFS);
 they are not uploaded. Use one tab per browser profile. Private storage can
 be cleared by the browser; export any catalog you want to keep. The browser
 demo does not replace the Python desk's audit history or approval editor.
+Set an optional return date when reserving a kit in the browser. The active
+list puts dated reservations first and marks a date before today as overdue.
+An overdue kit still holds every item until **Return / release**. Catalog
+exports preserve return dates; existing undated reservations remain valid.
 
 To preview the Pages build locally:
 
