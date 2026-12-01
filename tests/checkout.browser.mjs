@@ -32,6 +32,27 @@ async function openDesk(t) {
   return page;
 }
 
+test('import a dated plan and inspect a conflicting booking and approved swap', async (t) => {
+  const page = await openDesk(t);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('Import or export inventory', { exact: true }).click();
+  await page.getByLabel('Choose a JSON or CSV file').setInputFiles(new URL('../examples/week-stock.csv', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Check CSV / Import JSON' }).click();
+  await page.getByRole('button', { name: 'Apply stock CSV' }).click();
+  await page.getByText('Added stock without changing approvals.').waitFor();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/2027-01-11 to 2027-01-17/).waitFor();
+  await page.getByLabel('Reservation CSV').setInputFiles(new URL('../examples/week-example.csv', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Import reservation schedule' }).click();
+  const annex = page.locator('#week-results article').filter({ hasText: 'Annex archive · ANNEX' });
+  await annex.getByText('Intake workshop: H-02').waitFor();
+  await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
+  assert.equal(await annex.getByRole('link', { name: 'Approval evidence' }).getAttribute('href'), './evidence.md#pc-a01');
+  assert.equal(await page.locator('#reservations').getByText('Annex archive', { exact: false }).count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
+});
+
 test('opening and hiding a return preview preserves the checkout return date', async (t) => {
   const page = await openDesk(t);
   try {

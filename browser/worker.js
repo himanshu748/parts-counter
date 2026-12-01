@@ -28,6 +28,15 @@ self.onmessage = ({ data }) => {
       else if (op === 'json') { counter.replace(JSON.parse(value)); message = 'Imported catalog.'; }
       else if (op === 'csv') { counter.importStock(value); message = 'Added stock without changing approvals.'; }
       else if (op === 'reset') { counter.replace(sample); message = 'Restored the sample catalog.'; }
+      else if (op === 'importBookings') {
+        counter.importBookings(value.csv);
+        self.postMessage({ id, result: counter.week(value.start || undefined) });
+        return;
+      }
+      else if (op === 'week') {
+        self.postMessage({ id, result: counter.week(value || undefined) });
+        return;
+      }
       else if (op === 'previewStock') {
         self.postMessage({ id, result: counter.previewStock(value) });
         return;

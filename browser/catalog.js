@@ -119,6 +119,26 @@ function csvRows(text) {
   return rows;
 }
 
+export function parseBookings(text) {
+  const [header = [], ...rows] = csvRows(text);
+  if (header.join(',') !== 'reservation_id,kit_id,start_on,due_on,capture_id,adapter_id' || !rows.length) {
+    throw new Error('Use reservation_id,kit_id,start_on,due_on,capture_id,adapter_id with at least one row.');
+  }
+  if (rows.length > 50) throw new Error('The week planner supports up to 50 reservations.');
+  const ids = new Set();
+  return rows.map((row, i) => {
+    const [id, kit, start, due, capture, adapter] = row.map((value) => value.trim());
+    const loc = `CSV row ${i + 2}`;
+    if (row.length !== 6 || !id || !kit || !capture) throw new Error(`${loc}: expected a reservation, kit, dates and capture ID.`);
+    if (ids.has(id)) throw new Error(`${loc}: duplicate reservation ${id}.`);
+    if (!validReturnDate(start) || !validReturnDate(due) || due < start) {
+      throw new Error(`${loc}: choose valid YYYY-MM-DD dates with return on or after start.`);
+    }
+    ids.add(id);
+    return { id, kit, start, due, capture, adapter: adapter || null };
+  });
+}
+
 export function stockImportPlan(text, snapshot) {
   let parsed;
   try {

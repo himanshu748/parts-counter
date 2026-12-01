@@ -151,6 +151,37 @@ function showStockReport(report, text) {
   $('apply-stock').hidden = stockDraft === null;
 }
 
+function renderWeek({ start, due, bookings }) {
+  $('week-start').value = start;
+  const results = $('week-results');
+  $('week-status').textContent = `${start} to ${due} · ${bookings.length} scheduled · ${bookings.filter(({ conflicts }) => conflicts.length).length} with conflicts`;
+  results.replaceChildren();
+  for (const row of bookings) {
+    const card = el('article', null, row.conflicts.length ? 'not-ready' : '');
+    card.append(el('h3', `${row.id} · ${row.kit}`), el('p', `${row.start} to ${row.due} · ${[row.capture, row.adapter].filter(Boolean).join(' + ')}`));
+    const conflicts = el('ul');
+    for (const conflict of row.conflicts) {
+      conflicts.append(el('li', `${conflict.id}: ${[...(conflict.kit ? ['same kit'] : []), ...conflict.items].join(', ')}`));
+    }
+    if (!row.conflicts.length) card.append(el('p', 'No conflict this week.'));
+    else card.append(el('h4', 'Conflicts'), conflicts, el('h4', 'Approved swaps'));
+    const swaps = el('ul');
+    for (const swap of row.swaps) {
+      const item = el('li', `${[swap.capture, swap.adapter].filter(Boolean).join(' + ')} · ${swap.approval}`);
+      const link = evidence(swap.evidence);
+      if (link) {
+        const source = el('a', 'Approval evidence');
+        source.href = link;
+        item.append(' · ', source);
+      }
+      swaps.append(item);
+    }
+    if (row.swaps.length) card.append(swaps);
+    else if (row.conflicts.length) card.append(el('p', 'No available approved swap for the full reservation.'));
+    results.append(card);
+  }
+}
+
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
   busy = true;
@@ -169,14 +200,17 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderReservations(result.reservations, result.returnPreview);
     } else if (op === 'previewStock') {
       showStockReport(result, value);
+    } else if (op === 'week' || op === 'importBookings') {
+      renderWeek(result);
     } else {
       render(result);
       canUseDesk = true;
       $('notice').textContent = result.message ?? '';
       if (op === 'csv' || op === 'json' || op === 'reset') showStockReport(null);
+      renderWeek(await request('week', $('week-start').value));
     }
   } catch (error) {
-    $('notice').textContent = error.message;
+    $(op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
     if (!canUseDesk) {
       $('storage').textContent = 'Desk unavailable · Close other desk tabs and reload.';
       $('decision').replaceChildren();
@@ -188,6 +222,19 @@ async function perform(op = 'view', value, kit = $('kit').value) {
   }
 }
 
+$('week-start').addEventListener('change', () => perform('week', $('week-start').value));
+$('week-import').addEventListener('click', async () => {
+  const file = $('week-file').files[0];
+  if (!file || !/\.csv$/i.test(file.name) || file.size > 128 * 1024) {
+    $('week-status').textContent = 'Choose a reservation CSV up to 128 KiB.';
+    return;
+  }
+  try {
+    await perform('importBookings', { csv: await file.text(), start: $('week-start').value });
+  } catch (error) {
+    $('week-status').textContent = error.message;
+  }
+});
 $('kit').addEventListener('change', () => perform());
 $('export').addEventListener('click', () => perform('export'));
 $('file').addEventListener('change', () => showStockReport(null));
