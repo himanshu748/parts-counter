@@ -73,6 +73,49 @@ test('a free approved substitute becomes the selected route and the held one kee
   } finally { db.free(); }
 });
 
+test('previews only the kits that would become ready without releasing stock', () => {
+  const { db, counter } = fixture();
+  try {
+    const loan = counter.checkout('ADAPTER');
+    const before = counter.snapshot();
+    assert.equal(counter.check('ANNEX').status, 'not-ready');
+    const preview = counter.previewReturn(loan);
+    assert.deepEqual(preview, {
+      loan,
+      readyKits: [
+        { id: 'ADAPTER', name: '02 · Approved adapter', items: ['A-02', 'H-02'], approval: 'PC-A01' },
+        { id: 'ANNEX', name: '05 · Annex digitization', items: ['A-05', 'H-02'], approval: 'PC-A01' },
+      ],
+    });
+    assert.deepEqual(counter.snapshot(), before);
+    counter.release(loan);
+    for (const { id, items, approval } of preview.readyKits) {
+      const actual = counter.check(id);
+      assert.equal(actual.status, 'ready');
+      assert.deepEqual(actual.items, items);
+      assert.equal(actual.route.approval, approval);
+    }
+    assert.throws(() => counter.previewReturn(loan), /No such reservation/);
+  } finally { db.free(); }
+});
+
+test('a return preview excludes a second hold and already-ready alternatives', () => {
+  const { db, counter } = fixture();
+  try {
+    const loan = counter.checkout('ADAPTER');
+    const catalog = counter.snapshot();
+    catalog.Reservation.push({ id: 'manual-annex-capture' });
+    catalog.links.HOLDS.push(['manual-annex-capture', 'A-05']);
+    counter.replace(catalog);
+    assert.equal(counter.check('ANNEX').status, 'not-ready');
+    assert.deepEqual(counter.previewReturn(loan).readyKits.map(({ id }) => id), ['ADAPTER']);
+    counter.release('manual-annex-capture');
+    counter.importStock('kit_id,item_id,model_id\nANNEX,H-02B,HUB-3');
+    assert.equal(counter.check('ANNEX').status, 'ready');
+    assert.deepEqual(counter.previewReturn(loan).readyKits.map(({ id }) => id), ['ADAPTER']);
+  } finally { db.free(); }
+});
+
 test('a readiness receipt distinguishes an observed stock blocker from an unchanged approval', () => {
   const { db, counter } = fixture();
   try {

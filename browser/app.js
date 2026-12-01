@@ -62,17 +62,40 @@ function renderRoute(card, route, heading) {
   for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
 }
 
+function renderReservations(reservations, returnPreview) {
+  $('reservations').replaceChildren(...reservations.map(({ id, items, dueOn, overdue }) => {
+    const row = el('li', `${id} · ${items.join(', ')} `);
+    row.append(el('p', dueOn ? `${overdue ? 'Overdue' : 'Due'}: ${dueOn}` : 'No return date'));
+    const opened = returnPreview?.loan === id;
+    const preview = act(opened ? 'Hide return preview' : 'Preview return impact', () => {
+      if (opened) renderReservations(reservations, null);
+      else void perform('previewReturn', id);
+    });
+    preview.setAttribute('aria-expanded', String(opened));
+    row.append(preview, act('Return / release', () => perform('release', id)));
+    if (opened) {
+      row.append(el('p', 'Preview only. No stock has been released.'));
+      if (returnPreview.readyKits.length) {
+        row.append(el('p', 'Kits that would become ready:'));
+        const list = el('ul');
+        for (const { name, items, approval } of returnPreview.readyKits) {
+          list.append(el('li', `${name} · ${items.join(', ')} · ${approval}`));
+        }
+        row.append(list);
+      } else {
+        row.append(el('p', 'No additional kits would become ready.'));
+      }
+    }
+    return row;
+  }));
+  if (!reservations.length) $('reservations').append(el('li', 'No active reservations.'));
+}
+
 function render({ kits, selected, reservations, decision, persistent }) {
   $('storage').textContent = persistent ? 'Relate 1.4.0 · Saved in this browser' : 'Relate 1.4.0 · Temporary session (OPFS unavailable)';
   $('kit').replaceChildren(...kits.map(({ id, name }) => new Option(name, id)));
   $('kit').value = selected?.id ?? '';
-  $('reservations').replaceChildren(...reservations.map(({ id, items, dueOn, overdue }) => {
-    const row = el('li', `${id} · ${items.join(', ')} `);
-    row.append(el('p', dueOn ? `${overdue ? 'Overdue' : 'Due'}: ${dueOn}` : 'No return date'));
-    row.append(act('Return / release', () => perform('release', id)));
-    return row;
-  }));
-  if (!reservations.length) $('reservations').append(el('li', 'No active reservations.'));
+  renderReservations(reservations, null);
   if (!decision) {
     $('decision').replaceChildren(el('p', 'No kits. Import a catalog or restore the sample.'));
     return;
@@ -131,6 +154,8 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       download.download = op === 'export' ? 'parts-counter-catalog.json' : 'parts-counter-readiness.json';
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else if (op === 'previewReturn') {
+      renderReservations(result.reservations, result.returnPreview);
     } else {
       render(result);
       canUseDesk = true;

@@ -53,17 +53,17 @@ export function desk(db, queries, today = localDate) {
     return result;
   }
 
-  function check(kit) {
+  function evaluate(kit, returning) {
     const choices = [];
     const params = { kit };
     for (const row of run(queries.approvals, params)) {
-      const blocked = row.capture_held ? [`${row.capture} is reserved`] : [];
+      const blocked = row.capture_held && !returning?.items.has(row.capture) ? [`${row.capture} is reserved`] : [];
       if (row.route === 'direct' && row.adapter_model === null) choices.push({ ...row, adapter: null, blocked });
       if (row.route === 'adapter' && row.adapter_model !== null) {
         const adapters = run(queries.adapters, { kit, model: row.adapter_model });
         if (!adapters.length) choices.push({ ...row, adapter: null, blocked: [...blocked, `No ${row.adapter_model} stocked for this kit`] });
         for (const { id, held } of adapters) {
-          choices.push({ ...row, adapter: id, blocked: held ? [...blocked, `${id} is reserved`] : blocked });
+          choices.push({ ...row, adapter: id, blocked: held && !returning?.items.has(id) ? [...blocked, `${id} is reserved`] : blocked });
         }
       }
     }
@@ -71,11 +71,17 @@ export function desk(db, queries, today = localDate) {
       || Number(a.route !== 'direct') - Number(b.route !== 'direct')
       || order(a.capture, b.capture) || order(a.adapter ?? '', b.adapter ?? '') || order(a.approval, b.approval));
     const route = choices[0] ?? null;
-    const active = run('MATCH (r:Reservation)-[:FOR_KIT]->(:Kit {id: $kit}) RETURN r.id AS loan', params);
+    const active = run('MATCH (r:Reservation)-[:FOR_KIT]->(:Kit {id: $kit}) RETURN r.id AS loan', params)
+      .find(({ loan }) => loan !== returning?.id);
     const items = route ? [route.capture, route.adapter].filter(Boolean) : [];
-    const sharing = items.length ? run(queries.contention, { kit, items }) : [];
-    const status = active.length || route?.blocked.length ? 'not-ready' : route ? 'ready' : 'unknown';
-    return { status, route, alternatives: choices.slice(1), items, sharing, loan: active[0]?.loan ?? null };
+    const status = active || route?.blocked.length ? 'not-ready' : route ? 'ready' : 'unknown';
+    return { status, route, alternatives: choices.slice(1), items, loan: active?.loan ?? null };
+  }
+
+  function check(kit) {
+    const result = evaluate(kit);
+    const sharing = result.items.length ? run(queries.contention, { kit, items: result.items }) : [];
+    return { ...result, sharing };
   }
 
   function checkout(kit, dueOn = '') {
@@ -105,6 +111,26 @@ export function desk(db, queries, today = localDate) {
       MATCH (r:Reservation {id: $loan}) WITH r, r.id AS id
       DETACH DELETE r RETURN id`, { loan });
     if (!rows.length) throw new Error('No such reservation.');
+  }
+
+  function previewReturn(loan) {
+    const items = run(`
+      MATCH (:Reservation {id: $loan})-[:HOLDS]->(i:Item)
+      RETURN i.id AS id`, { loan }).map(({ id }) => id);
+    if (!items.length) throw new Error('No such reservation.');
+    const candidates = run(`
+      MATCH (k:Kit)
+      WHERE EXISTS { MATCH (k)-[:STOCKED_WITH]->(i:Item) WHERE i.id IN $items }
+         OR EXISTS { MATCH (:Reservation {id: $loan})-[:FOR_KIT]->(k) }
+      RETURN k.id AS id, k.name AS name ORDER BY k.name, k.id`, { loan, items });
+    const returning = { id: loan, items: new Set(items) };
+    const readyKits = [];
+    for (const kit of candidates) {
+      if (evaluate(kit.id).status !== 'not-ready') continue;
+      const then = evaluate(kit.id, returning);
+      if (then.status === 'ready') readyKits.push({ ...kit, items: then.items, approval: then.route.approval });
+    }
+    return { loan, readyKits };
   }
 
   function view(kit) {
@@ -142,7 +168,7 @@ export function desk(db, queries, today = localDate) {
 
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, view, readinessReceipt,
+    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt,
     importStock: (text) => replace(addStock(text, snapshot())),
   };
 }

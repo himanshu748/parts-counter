@@ -34,8 +34,9 @@ self.onmessage = ({ data }) => {
       } else if (op === 'readiness') {
         self.postMessage({ id, result: counter.readinessReceipt(kit) });
         return;
-      } else if (op !== 'view') throw new Error('Unknown desk operation.');
-      self.postMessage({ id, result: { ...counter.view(kit), persistent, message } });
+      } else if (op !== 'view' && op !== 'previewReturn') throw new Error('Unknown desk operation.');
+      const returnPreview = op === 'previewReturn' ? counter.previewReturn(value) : null;
+      self.postMessage({ id, result: { ...counter.view(kit), persistent, message, returnPreview } });
     } catch (error) {
       self.postMessage({ id, error: String(error.message ?? error) });
     }
