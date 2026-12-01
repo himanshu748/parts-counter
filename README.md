@@ -151,8 +151,8 @@ To try it, apply [the spare adapter stock CSV](examples/week-stock.csv), select
 The return day still counts as booked: the two workshops overlap on January
 13 for `H-02`. The Annex can use `H-04` under approval `PC-A01`. Swaps are
 suggestions for one reservation at a time and must be free for its entire
-interval. Undated or overdue active holds block until released; other holds
-are projected through their due date. This does not reserve, return, or
+interval. Active holds are projected from today through their due date;
+undated or overdue holds block from today until released. This does not reserve, return, or
 substitute stock automatically. Catalog replacement and reset clear the plan;
 stock CSV imports preserve it.
 

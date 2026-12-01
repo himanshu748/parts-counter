@@ -60,6 +60,22 @@ test('a failed week import leaves the previous reservation schedule intact', asy
   }
 });
 
+test('week plans only project active holds from today through their inclusive due date', async () => {
+  const { db, counter } = fixture(() => '2027-01-13');
+  try {
+    const csv = (await read('examples/week-example.csv')).replace('2027-01-11,2027-01-13', '2027-01-11,2027-01-12');
+    counter.importBookings(csv);
+    const adapterLoan = counter.checkout('ADAPTER', '2027-01-13');
+    const directLoan = counter.checkout('DIRECT', '2027-01-13');
+    const [before, boundary, after] = counter.week('2027-01-11').bookings;
+    assert.deepEqual(before.conflicts, []);
+    assert.deepEqual(boundary.conflicts, [{ id: adapterLoan, kit: false, items: ['H-02'] }]);
+    assert.ok(!after.conflicts.some(({ id }) => id === directLoan));
+  } finally {
+    db.free();
+  }
+});
+
 test('return dates round-trip and overdue reservations keep holding shared stock', () => {
   let today = '2026-12-01';
   const { db, counter } = fixture(() => today);

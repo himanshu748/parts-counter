@@ -140,7 +140,8 @@ export function desk(db, queries, today = localDate) {
       MATCH (r:Reservation)-[:HOLDS]->(i:Item)
       OPTIONAL MATCH (r)-[:FOR_KIT]->(k:Kit)
       RETURN r.id AS id, r.due_on AS due, i.id AS item, k.id AS kit ORDER BY r.id, i.id`);
-    const holdsThrough = (hold, from) => !hold.due || hold.due < current || from <= hold.due;
+    const holdOverlaps = (hold, interval) =>
+      current <= interval.due && (!hold.due || hold.due < current || interval.start <= hold.due);
     const booked = rows.filter((row) => overlap(row, range));
     const routes = new Map();
     const forKit = (kit) => {
@@ -151,22 +152,25 @@ export function desk(db, queries, today = localDate) {
       ...range,
       bookings: booked.map((row) => {
         const items = routeItems(row);
-        const duringWeek = row.start > range.start ? row.start : range.start;
+        const duringWeek = {
+          start: row.start > range.start ? row.start : range.start,
+          due: row.due < range.due ? row.due : range.due,
+        };
         const concurrent = rows.filter((other) => other.id !== row.id && overlap(other, row));
         const conflicts = concurrent.filter((other) => overlap(other, range))
           .map((other) => ({ id: other.id, kit: other.kit === row.kit,
             items: routeItems(other).filter((item) => items.includes(item)) }))
           .filter((other) => other.kit || other.items.length);
         for (const hold of held) {
-          if (holdsThrough(hold, duringWeek) && (hold.kit === row.kit || items.includes(hold.item))) {
+          if (holdOverlaps(hold, duringWeek) && (hold.kit === row.kit || items.includes(hold.item))) {
             conflicts.push({ id: hold.id, kit: hold.kit === row.kit, items: items.includes(hold.item) ? [hold.item] : [] });
           }
         }
         const kitBusy = concurrent.some((other) => other.kit === row.kit)
-          || held.some((hold) => hold.kit === row.kit && holdsThrough(hold, row.start));
+          || held.some((hold) => hold.kit === row.kit && holdOverlaps(hold, row));
         const occupied = new Set([
           ...concurrent.flatMap(routeItems),
-          ...held.filter((hold) => holdsThrough(hold, row.start)).map((hold) => hold.item),
+          ...held.filter((hold) => holdOverlaps(hold, row)).map((hold) => hold.item),
         ]);
         const swaps = conflicts.length && !kitBusy
           ? forKit(row.kit).filter((choice) => routeItems(choice).every((item) => !occupied.has(item)))
