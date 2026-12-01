@@ -113,10 +113,20 @@ export function desk(db, queries) {
   function readinessReceipt(kit) {
     const selected = run('MATCH (k:Kit {id: $kit}) RETURN k.id AS id, k.name AS name', { kit })[0];
     if (!selected) throw new Error('No such kit.');
+    const decision = check(kit);
+    const items = [...new Set([decision.route, ...decision.alternatives]
+      .filter(Boolean).flatMap(({ capture, adapter }) => [capture, adapter]).filter(Boolean))];
+    const holders = items.length ? run(
+      `MATCH (reservation:Reservation)-[:HOLDS]->(item:Item)
+       WHERE item.id IN $items
+       RETURN item.id AS item, reservation.id AS held_by ORDER BY item.id, reservation.id`,
+      { items },
+    ) : [];
     return {
       kind: 'parts-counter-readiness/v1',
       kit: selected,
-      ...check(kit),
+      ...decision,
+      holders,
     };
   }
 
