@@ -145,6 +145,8 @@ The browser's **Week planner** imports a separate schedule, with header
 (`YYYY-MM-DD`); leave the adapter empty for a direct route. Import replaces
 the existing plan, not active checkouts. Every route must match a stocked
 Relate approval before any row is saved.
+Import a CSV containing only that header to clear the schedule without
+changing stock or active checkouts.
 
 To try it, apply [the spare adapter stock CSV](examples/week-stock.csv), select
 **2027-01-11** as the week start, and import [the example schedule](examples/week-example.csv).

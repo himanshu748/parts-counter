@@ -118,7 +118,7 @@ export function desk(db, queries, today = localDate) {
     rows.sort((a, b) => order(a.start, b.start) || order(a.id, b.id));
     const plan = planWeek(range, rows);
     replace(snapshot(), rows);
-    return plan;
+    return rows.length ? plan : { ...plan, cleared: true };
   }
 
   function weekRange(start) {

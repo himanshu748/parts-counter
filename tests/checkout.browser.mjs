@@ -54,6 +54,30 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
 });
 
+test('a header-only schedule clears bookings but leaves active checkouts alone', async (t) => {
+  const page = await openDesk(t);
+  await page.getByRole('button', { name: /Reserve all listed items/ }).click();
+  await page.getByText(/Reserved every required item/).waitFor();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/2027-01-11 to 2027-01-17/).waitFor();
+  const file = page.getByLabel('Reservation CSV');
+  const importSchedule = page.getByRole('button', { name: 'Import reservation schedule' });
+  await file.setInputFiles(new URL('../examples/week-example.csv', import.meta.url).pathname);
+  await importSchedule.click();
+  await page.locator('#week-results').getByRole('heading', { name: 'Annex archive · ANNEX' }).waitFor();
+  await file.setInputFiles({
+    name: 'clear.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('reservation_id,kit_id,start_on,due_on,capture_id,adapter_id\n'),
+  });
+  await importSchedule.click();
+  await page.locator('#week-status').getByText('Reservation schedule cleared.').waitFor();
+  assert.equal(await page.locator('#week-results article').count(), 0);
+  await page.reload();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/0 scheduled/).waitFor();
+  await page.locator('#reservations li').filter({ hasText: /^loan-/ }).waitFor();
+});
+
 test('opening and hiding a return preview preserves the checkout return date', async (t) => {
   const page = await openDesk(t);
   try {

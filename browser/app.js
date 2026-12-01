@@ -151,10 +151,11 @@ function showStockReport(report, text) {
   $('apply-stock').hidden = stockDraft === null;
 }
 
-function renderWeek({ start, due, bookings }) {
+function renderWeek({ start, due, bookings, cleared }) {
   $('week-start').value = start;
   const results = $('week-results');
-  $('week-status').textContent = `${start} to ${due} · ${bookings.length} scheduled · ${bookings.filter(({ conflicts }) => conflicts.length).length} with conflicts`;
+  $('week-status').textContent = cleared ? 'Reservation schedule cleared.'
+    : `${start} to ${due} · ${bookings.length} scheduled · ${bookings.filter(({ conflicts }) => conflicts.length).length} with conflicts`;
   results.replaceChildren();
   for (const row of bookings) {
     const card = el('article', null, row.conflicts.length ? 'not-ready' : '');
