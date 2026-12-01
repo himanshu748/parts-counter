@@ -1,9 +1,15 @@
-# Devpost draft — Parts Counter
+# Devpost submission — Parts Counter
 
 **Tagline:** Know which digitization kits can actually go out, and why, even
 when the lending desk is offline.
 
-**Project:** https://github.com/himanshu748/parts-counter
+**Submitted entry:** https://devpost.com/software/parts-counter
+
+**Repository:** https://github.com/himanshu748/parts-counter
+
+**Live demo:** https://himanshu748.github.io/parts-counter/
+
+**Demo video (1:55):** https://youtu.be/NPQqKiMxpqk
 
 ## Inspiration
 
@@ -33,11 +39,16 @@ none. The repository ships a single-file `.rl` fixture and its readable source.
 ## Challenges and scope
 
 An absent approval is not a negative bench test. An approved model is not a
-free physical item. The MVP automates neither compatibility verification nor
+free physical item. Parts Counter automates neither compatibility verification nor
 inventory discovery. It runs one operator at a time and starts with one
 small, non-safety-critical equipment family.
 
 ## Try it
+
+Open the [zero-install browser desk](https://himanshu748.github.io/parts-counter/)
+to try the sample or import a JSON catalog or stock CSV. Relate WASM 1.4.0
+runs in a worker and uses browser-private storage when available. Use the
+Python desk for audit history and approval editing.
 
 Clone the repository, run `bash setup.sh serve`, and open
 `http://127.0.0.1:8000`. Follow the [two-minute demo](VIDEO.md) or run
@@ -46,8 +57,6 @@ Clone the repository, run `bash setup.sh serve`, and open
 ## Disclosure
 
 The original project was started for the Relate hackathon. Devin was used for
-research, implementation, tests and documentation; there is no runtime AI.
+research, implementation, tests, documentation and demo production; there is no runtime AI.
 Relate 1.4.0 is embedded. The bundled approval records are synthetic; the
 public inventory example has [separate source attribution](../examples/SOURCES.md).
-
-**Demo video:** Not yet recorded or uploaded.

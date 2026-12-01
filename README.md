@@ -1,7 +1,10 @@
 # Parts Counter
 
-**[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** once
-GitHub Pages is enabled. Pick **Approved adapter**, reserve both items, then
+**[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** ·
+[Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
+[Relate hackathon entry](https://devpost.com/software/parts-counter)
+
+Pick **Approved adapter**, reserve both items, then
 follow **Annex digitization** under Shared-stock impact. Returning the shared
 adapter makes Annex ready again without changing compatibility evidence.
 
