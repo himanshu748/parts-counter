@@ -27,8 +27,9 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 .planner-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .7rem; }
 .planner-controls > * { min-width: 0; max-width: 100%; }
 #week-status { font-weight: 700; }
-#week-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
-#week-results h4 { margin-bottom: .25rem; }
-#week-results ul { margin-top: .25rem; }
+#week-results, .judge-bookings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+#week-results h4, .judge-bookings h4 { margin-bottom: .25rem; }
+#week-results ul, .judge-bookings ul { margin-top: .25rem; }
+#judge-week-results { margin-block: .75rem; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }

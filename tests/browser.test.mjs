@@ -32,6 +32,10 @@ test('the graph week planner reports inclusive overlaps and evidence-backed free
     assert.deepEqual(plan.bookings[1].swaps, [{
       capture: 'A-05', adapter: 'H-04', approval: 'PC-A01', evidence: 'fixtures/evidence.md#pc-a01',
     }]);
+    const resolved = counter.previewSwap(plan.start, plan.bookings[1].id, plan.bookings[1].swaps[0]);
+    assert.ok(resolved.bookings.every(({ conflicts }) => !conflicts.length));
+    assert.deepEqual(counter.week(plan.start), plan);
+    assert.throws(() => counter.previewSwap(plan.start, plan.bookings[1].id, { ...plan.bookings[1].swaps[0], approval: 'unapproved' }), /not approved/);
     assert.deepEqual(counter.week('2027-01-14').bookings[0].conflicts, []);
     assert.equal(counter.check('ANNEX').status, 'ready');
     assert.throws(() => counter.importBookings(csv.replace('A-05,H-02', 'A-05,H-03')), /CSV row 3: no approved stocked route/);
