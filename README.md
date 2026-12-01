@@ -29,6 +29,12 @@ Set an optional return date when reserving a kit in the browser. The active
 list puts dated reservations first and marks a date before today as overdue.
 An overdue kit still holds every item until **Return / release**. Catalog
 exports preserve return dates; existing undated reservations remain valid.
+Use **Preview return impact** on an active reservation to see which kits
+would become ready if only that reservation were released. For example,
+reserve **Approved adapter** and preview its return to see **Annex
+digitization** regain an approved combination using the shared hub. The
+preview uses current approvals and stock, keeps every reservation intact,
+and does not count kits that already have a free approved route.
 
 To preview the Pages build locally:
 

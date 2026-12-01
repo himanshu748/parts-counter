@@ -62,14 +62,30 @@ function renderRoute(card, route, heading) {
   for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
 }
 
-function render({ kits, selected, reservations, decision, persistent }) {
+function render({ kits, selected, reservations, decision, persistent, returnPreview }) {
   $('storage').textContent = persistent ? 'Relate 1.4.0 · Saved in this browser' : 'Relate 1.4.0 · Temporary session (OPFS unavailable)';
   $('kit').replaceChildren(...kits.map(({ id, name }) => new Option(name, id)));
   $('kit').value = selected?.id ?? '';
   $('reservations').replaceChildren(...reservations.map(({ id, items, dueOn, overdue }) => {
     const row = el('li', `${id} · ${items.join(', ')} `);
     row.append(el('p', dueOn ? `${overdue ? 'Overdue' : 'Due'}: ${dueOn}` : 'No return date'));
-    row.append(act('Return / release', () => perform('release', id)));
+    const opened = returnPreview?.loan === id;
+    const preview = act(opened ? 'Hide return preview' : 'Preview return impact', () => perform(opened ? 'view' : 'previewReturn', id));
+    preview.setAttribute('aria-expanded', String(opened));
+    row.append(preview, act('Return / release', () => perform('release', id)));
+    if (opened) {
+      row.append(el('p', 'Preview only. No stock has been released.'));
+      if (returnPreview.readyKits.length) {
+        row.append(el('p', 'Kits that would become ready:'));
+        const list = el('ul');
+        for (const { name, items, approval } of returnPreview.readyKits) {
+          list.append(el('li', `${name} · ${items.join(', ')} · ${approval}`));
+        }
+        row.append(list);
+      } else {
+        row.append(el('p', 'No additional kits would become ready.'));
+      }
+    }
     return row;
   }));
   if (!reservations.length) $('reservations').append(el('li', 'No active reservations.'));
