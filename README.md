@@ -138,6 +138,26 @@ ID links the same physical item to another kit; it never creates a
 duplicate item or overwrites its model. No import invents compatibility
 evidence. The included CSVs are synthetic.
 
+### Plan a week in the browser
+
+The browser's **Week planner** imports a separate schedule, with header
+`reservation_id,kit_id,start_on,due_on,capture_id,adapter_id`. Use ISO dates
+(`YYYY-MM-DD`); leave the adapter empty for a direct route. Import replaces
+the existing plan, not active checkouts. Every route must match a stocked
+Relate approval before any row is saved.
+Import a CSV containing only that header to clear the schedule without
+changing stock or active checkouts.
+
+To try it, apply [the spare adapter stock CSV](examples/week-stock.csv), select
+**2027-01-11** as the week start, and import [the example schedule](examples/week-example.csv).
+The return day still counts as booked: the two workshops overlap on January
+13 for `H-02`. The Annex can use `H-04` under approval `PC-A01`. Swaps are
+suggestions for one reservation at a time and must be free for its entire
+interval. Active holds are projected from today through their due date;
+undated or overdue holds block from today until released. This does not reserve, return, or
+substitute stock automatically. Catalog replacement and reset clear the plan;
+stock CSV imports preserve it.
+
 ## What connects to what
 
 ```text

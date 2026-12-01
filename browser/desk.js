@@ -1,6 +1,8 @@
-import { addStock, links, stockImportPlan, validReturnDate, validate } from './catalog.js';
+import { addStock, links, parseBookings, stockImportPlan, validReturnDate, validate } from './catalog.js';
 
 const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+const overlap = (a, b) => a.start <= b.due && b.start <= a.due;
+const routeItems = ({ capture, adapter }) => [capture, adapter].filter(Boolean);
 
 function localDate() {
   const now = new Date();
@@ -16,7 +18,7 @@ export function query(db, cypher, params) {
 export function desk(db, queries, today = localDate) {
   const run = (cypher, params) => query(db, cypher, params);
 
-  function replace(input) {
+  function replace(input, bookings = []) {
     const { links: edges, ...nodes } = validate(input);
     const params = {};
     const refs = new Map();
@@ -33,6 +35,13 @@ export function desk(db, queries, today = localDate) {
     for (const [kind, pairs] of Object.entries(edges)) {
       const [source, target] = links[kind];
       for (const [a, b] of pairs) patterns.push(`(${refs.get(source).get(a)})-[:${kind}]->(${refs.get(target).get(b)})`);
+    }
+    for (const { id, kit, start, due, capture, adapter } of bookings) {
+      const booking = `p${Object.keys(params).length}`;
+      params[booking] = { id, start_on: start, due_on: due };
+      patterns.push(`(${booking}:Booking $${booking})-[:FOR_KIT]->(${refs.get('Kit').get(kit)})`);
+      patterns.push(`(${booking})-[:BOOKS_CAPTURE]->(${refs.get('Item').get(capture)})`);
+      if (adapter) patterns.push(`(${booking})-[:BOOKS_ADAPTER]->(${refs.get('Item').get(adapter)})`);
     }
     run(`OPTIONAL MATCH (old)
          DETACH DELETE old
@@ -82,6 +91,94 @@ export function desk(db, queries, today = localDate) {
     const result = evaluate(kit);
     const sharing = result.items.length ? run(queries.contention, { kit, items: result.items }) : [];
     return { ...result, sharing };
+  }
+
+  function approvedRoutes(kit) {
+    const { route, alternatives } = evaluate(kit);
+    return [route, ...alternatives].filter((choice) =>
+      choice && (choice.route === 'direct' || choice.adapter));
+  }
+
+  function bookings() {
+    return run(`
+      MATCH (b:Booking)-[:FOR_KIT]->(k:Kit), (b)-[:BOOKS_CAPTURE]->(c:Item)
+      OPTIONAL MATCH (b)-[:BOOKS_ADAPTER]->(a:Item)
+      RETURN b.id AS id, k.id AS kit, b.start_on AS start, b.due_on AS due,
+             c.id AS capture, a.id AS adapter ORDER BY b.start_on, b.id`);
+  }
+
+  function importBookings(text, start = today()) {
+    const range = weekRange(start);
+    const rows = parseBookings(text);
+    for (const [i, row] of rows.entries()) {
+      if (!approvedRoutes(row.kit).some(({ capture, adapter }) => capture === row.capture && adapter === row.adapter)) {
+        throw new Error(`CSV row ${i + 2}: no approved stocked route for ${row.kit} using those items.`);
+      }
+    }
+    rows.sort((a, b) => order(a.start, b.start) || order(a.id, b.id));
+    const plan = planWeek(range, rows);
+    replace(snapshot(), rows);
+    return rows.length ? plan : { ...plan, cleared: true };
+  }
+
+  function weekRange(start) {
+    if (!validReturnDate(start)) throw new Error('Choose a valid week start date.');
+    const end = new Date(`${start}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 6);
+    const range = { start, due: end.toISOString().slice(0, 10) };
+    if (!validReturnDate(range.due)) throw new Error('Choose a week ending before year 10000.');
+    return range;
+  }
+
+  function week(start = today()) {
+    return planWeek(weekRange(start), bookings());
+  }
+
+  function planWeek(range, rows) {
+    const current = today();
+    const held = run(`
+      MATCH (r:Reservation)-[:HOLDS]->(i:Item)
+      OPTIONAL MATCH (r)-[:FOR_KIT]->(k:Kit)
+      RETURN r.id AS id, r.due_on AS due, i.id AS item, k.id AS kit ORDER BY r.id, i.id`);
+    const holdOverlaps = (hold, interval) =>
+      current <= interval.due && (!hold.due || hold.due < current || interval.start <= hold.due);
+    const booked = rows.filter((row) => overlap(row, range));
+    const routes = new Map();
+    const forKit = (kit) => {
+      if (!routes.has(kit)) routes.set(kit, approvedRoutes(kit));
+      return routes.get(kit);
+    };
+    return {
+      ...range,
+      bookings: booked.map((row) => {
+        const items = routeItems(row);
+        const duringWeek = {
+          start: row.start > range.start ? row.start : range.start,
+          due: row.due < range.due ? row.due : range.due,
+        };
+        const concurrent = rows.filter((other) => other.id !== row.id && overlap(other, row));
+        const conflicts = concurrent.filter((other) => overlap(other, range))
+          .map((other) => ({ id: other.id, kit: other.kit === row.kit,
+            items: routeItems(other).filter((item) => items.includes(item)) }))
+          .filter((other) => other.kit || other.items.length);
+        for (const hold of held) {
+          if (holdOverlaps(hold, duringWeek) && (hold.kit === row.kit || items.includes(hold.item))) {
+            conflicts.push({ id: hold.id, kit: hold.kit === row.kit, items: items.includes(hold.item) ? [hold.item] : [] });
+          }
+        }
+        const kitBusy = concurrent.some((other) => other.kit === row.kit)
+          || held.some((hold) => hold.kit === row.kit && holdOverlaps(hold, row));
+        const occupied = new Set([
+          ...concurrent.flatMap(routeItems),
+          ...held.filter((hold) => holdOverlaps(hold, row)).map((hold) => hold.item),
+        ]);
+        const swaps = conflicts.length && !kitBusy
+          ? forKit(row.kit).filter((choice) => routeItems(choice).every((item) => !occupied.has(item)))
+            .map(({ capture, adapter, approval, evidence }) => ({ capture, adapter, approval, evidence }))
+          : [];
+        return { ...row, conflicts, swaps };
+      }),
+    };
   }
 
   function checkout(kit, dueOn = '') {
@@ -168,8 +265,8 @@ export function desk(db, queries, today = localDate) {
 
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt,
-    importStock: (text) => replace(addStock(text, snapshot())),
+    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week,
+    importStock: (text) => replace(addStock(text, snapshot()), bookings()),
     previewStock(text) {
       const { catalog: _, ...report } = stockImportPlan(text, snapshot());
       return report;

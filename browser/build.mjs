@@ -11,6 +11,9 @@ for (const name of ['index.html', 'style.css', 'app.js', 'worker.js', 'desk.js',
 await cp(new URL('fixtures/catalog.json', root), new URL('catalog.json', dist));
 await cp(new URL('fixtures/evidence.md', root), new URL('evidence.md', dist));
 await cp(new URL('examples/stock.csv', root), new URL('stock-example.csv', dist));
+for (const name of ['week-stock.csv', 'week-example.csv']) {
+  await cp(new URL(`examples/${name}`, root), new URL(name, dist));
+}
 const names = ['approvals', 'adapters', 'contention'];
 const queries = await Promise.all(names.map(async (name) => [
   name, await readFile(new URL(`parts_counter/queries/${name}.cypher`, root), 'utf8'),

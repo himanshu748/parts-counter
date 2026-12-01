@@ -23,5 +23,12 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 .path li { background: white; padding: .55rem; border: 1px solid #d0dddd; border-radius: .4rem; }
 #reservations li { margin-bottom: .55rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+#planner { margin-top: 1rem; }
+.planner-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .7rem; }
+.planner-controls > * { min-width: 0; max-width: 100%; }
+#week-status { font-weight: 700; }
+#week-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: .75rem; }
+#week-results h4 { margin-bottom: .25rem; }
+#week-results ul { margin-top: .25rem; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }

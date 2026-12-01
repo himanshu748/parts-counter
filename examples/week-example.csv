@@ -1,0 +1,4 @@
+reservation_id,kit_id,start_on,due_on,capture_id,adapter_id
+Intake workshop,ADAPTER,2027-01-11,2027-01-13,A-02,H-02
+Annex archive,ANNEX,2027-01-13,2027-01-15,A-05,H-02
+Slide scan,DIRECT,2027-01-14,2027-01-15,C-01,

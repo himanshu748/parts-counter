@@ -6,7 +6,7 @@ import test from 'node:test';
 import { chromium } from 'playwright-core';
 
 const dist = new URL('../dist/', import.meta.url);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 
 async function openDesk(t) {
   const server = createServer(async (request, response) => {
@@ -31,6 +31,52 @@ async function openDesk(t) {
   await page.getByRole('button', { name: /Reserve all listed items/ }).waitFor();
   return page;
 }
+
+test('import a dated plan and inspect a conflicting booking and approved swap', async (t) => {
+  const page = await openDesk(t);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText('Import or export inventory', { exact: true }).click();
+  await page.getByLabel('Choose a JSON or CSV file').setInputFiles(new URL('../examples/week-stock.csv', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Check CSV / Import JSON' }).click();
+  await page.getByRole('button', { name: 'Apply stock CSV' }).click();
+  await page.getByText('Added stock without changing approvals.').waitFor();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/2027-01-11 to 2027-01-17/).waitFor();
+  await page.getByLabel('Reservation CSV').setInputFiles(new URL('../examples/week-example.csv', import.meta.url).pathname);
+  await page.getByRole('button', { name: 'Import reservation schedule' }).click();
+  const annex = page.locator('#week-results article').filter({ hasText: 'Annex archive · ANNEX' });
+  await annex.getByText('Intake workshop: H-02').waitFor();
+  await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
+  assert.equal(await annex.getByRole('link', { name: 'Approval evidence' }).getAttribute('href'), './evidence.md#pc-a01');
+  assert.equal(await page.locator('#reservations').getByText('Annex archive', { exact: false }).count(), 0);
+  assert.ok(await page.evaluate(() => [...document.styleSheets].some((sheet) => sheet.href?.endsWith('/style.css'))));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
+});
+
+test('a header-only schedule clears bookings but leaves active checkouts alone', async (t) => {
+  const page = await openDesk(t);
+  await page.getByRole('button', { name: /Reserve all listed items/ }).click();
+  await page.getByText(/Reserved every required item/).waitFor();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/2027-01-11 to 2027-01-17/).waitFor();
+  const file = page.getByLabel('Reservation CSV');
+  const importSchedule = page.getByRole('button', { name: 'Import reservation schedule' });
+  await file.setInputFiles(new URL('../examples/week-example.csv', import.meta.url).pathname);
+  await importSchedule.click();
+  await page.locator('#week-results').getByRole('heading', { name: 'Annex archive · ANNEX' }).waitFor();
+  await file.setInputFiles({
+    name: 'clear.csv', mimeType: 'text/csv',
+    buffer: Buffer.from('reservation_id,kit_id,start_on,due_on,capture_id,adapter_id\n'),
+  });
+  await importSchedule.click();
+  await page.locator('#week-status').getByText('Reservation schedule cleared.').waitFor();
+  assert.equal(await page.locator('#week-results article').count(), 0);
+  await page.reload();
+  await page.getByLabel('Week starts').fill('2027-01-11');
+  await page.locator('#week-status').getByText(/0 scheduled/).waitFor();
+  await page.locator('#reservations li').filter({ hasText: /^loan-/ }).waitFor();
+});
 
 test('opening and hiding a return preview preserves the checkout return date', async (t) => {
   const page = await openDesk(t);

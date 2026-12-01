@@ -17,6 +17,80 @@ function fixture(today) {
   return { db, counter };
 }
 
+test('the graph week planner reports inclusive overlaps and evidence-backed free swaps', async () => {
+  const { db, counter } = fixture(() => '2027-01-11');
+  try {
+    const csv = await read('examples/week-example.csv');
+    counter.importBookings(csv);
+    let plan = counter.week('2027-01-11');
+    assert.equal(plan.due, '2027-01-17');
+    assert.equal(plan.bookings.length, 3);
+    assert.deepEqual(plan.bookings[0].conflicts, [{ id: 'Annex archive', kit: false, items: ['H-02'] }]);
+    assert.deepEqual(plan.bookings[1].swaps, []);
+    counter.importStock(await read('examples/week-stock.csv'));
+    plan = counter.week('2027-01-11');
+    assert.deepEqual(plan.bookings[1].swaps, [{
+      capture: 'A-05', adapter: 'H-04', approval: 'PC-A01', evidence: 'fixtures/evidence.md#pc-a01',
+    }]);
+    assert.deepEqual(counter.week('2027-01-14').bookings[0].conflicts, []);
+    assert.equal(counter.check('ANNEX').status, 'ready');
+    assert.throws(() => counter.importBookings(csv.replace('A-05,H-02', 'A-05,H-03')), /CSV row 3: no approved stocked route/);
+    assert.deepEqual(counter.week('2027-01-11'), plan);
+    counter.importBookings(csv + 'Later annex,ANNEX,2027-01-15,2027-01-16,A-05,H-04\n');
+    const sameKit = counter.week('2027-01-11').bookings[1];
+    assert.ok(sameKit.conflicts.some(({ kit }) => kit));
+    assert.deepEqual(sameKit.swaps, []);
+  } finally {
+    db.free();
+  }
+});
+
+test('a failed week import leaves the previous reservation schedule intact', async () => {
+  const { db, counter } = fixture(() => '2027-01-11');
+  try {
+    const csv = await read('examples/week-example.csv');
+    const saved = counter.importBookings(csv, '2027-01-11');
+    assert.equal(saved.bookings.length, 3);
+    const changed = csv.replace('Slide scan', 'Replacement');
+    assert.throws(() => counter.importBookings(changed, '10000-01-01'), /valid week start/);
+    assert.throws(() => counter.importBookings(changed, '9999-12-31'), /before year 10000/);
+    assert.deepEqual(counter.week('2027-01-11'), saved);
+  } finally {
+    db.free();
+  }
+});
+
+test('one quoted CSV field cannot impersonate a six-column header and clear a schedule', async () => {
+  const { db, counter } = fixture(() => '2027-01-11');
+  try {
+    const csv = await read('examples/week-example.csv');
+    const saved = counter.importBookings(csv);
+    const [header] = csv.split('\n');
+    assert.throws(() => counter.importBookings(`"${header}"\n`), /Use the header/);
+    assert.deepEqual(counter.week(), saved);
+    const quotedColumns = header.split(',').map((field) => `"${field}"`).join(',');
+    assert.equal(counter.importBookings(quotedColumns).cleared, true);
+  } finally {
+    db.free();
+  }
+});
+
+test('week plans only project active holds from today through their inclusive due date', async () => {
+  const { db, counter } = fixture(() => '2027-01-13');
+  try {
+    const csv = (await read('examples/week-example.csv')).replace('2027-01-11,2027-01-13', '2027-01-11,2027-01-12');
+    counter.importBookings(csv);
+    const adapterLoan = counter.checkout('ADAPTER', '2027-01-13');
+    const directLoan = counter.checkout('DIRECT', '2027-01-13');
+    const [before, boundary, after] = counter.week('2027-01-11').bookings;
+    assert.deepEqual(before.conflicts, []);
+    assert.deepEqual(boundary.conflicts, [{ id: adapterLoan, kit: false, items: ['H-02'] }]);
+    assert.ok(!after.conflicts.some(({ id }) => id === directLoan));
+  } finally {
+    db.free();
+  }
+});
+
 test('return dates round-trip and overdue reservations keep holding shared stock', () => {
   let today = '2026-12-01';
   const { db, counter } = fixture(() => today);
