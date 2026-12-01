@@ -1,5 +1,27 @@
 const timestamp = /^\d{4}-\d\d-\d\d \d\d:\d\d$/;
 
+export const bixiWeeks = [
+  { start: '2014-04-15', file: 'week-bixi.csv' },
+  { start: '2014-04-22', file: 'week-bixi-2014-04-22.csv' },
+  { start: '2014-05-01', file: 'week-bixi-2014-05-01.csv' },
+  { start: '2014-05-08', file: 'week-bixi-2014-05-08.csv' },
+];
+
+export const summarizeWeek = ({ first, alternative, preventable }) => ({
+  checkouts: first.length,
+  firstCome: first.filter(row => row.approval).length,
+  withSwaps: alternative.filter(row => row.approval).length,
+  recovered: preventable.length,
+  displaced: first.filter((row, i) => row.approval && !alternative[i].approval).length,
+});
+
+export function summarizeWeeks(weeks) {
+  return weeks.reduce((total, week) => {
+    const row = summarizeWeek(week);
+    return Object.fromEntries(Object.keys(total).map(key => [key, total[key] + row[key]]));
+  }, { checkouts: 0, firstCome: 0, withSwaps: 0, recovered: 0, displaced: 0 });
+}
+
 export function bixiLoans(csv) {
   const [header, ...lines] = csv.trim().split(/\r?\n/);
   if (header !== 'source_row,start_date,start_station_code,end_date,end_station_code' || !lines.length)

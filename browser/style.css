@@ -31,5 +31,10 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 #week-results h4, .judge-bookings h4 { margin-bottom: .25rem; }
 #week-results ul, .judge-bookings ul { margin-top: .25rem; }
 #judge-week-results { margin-block: .75rem; }
+.allocation-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.allocation-table caption { text-align: left; font-weight: 700; }
+.allocation-table th, .allocation-table td { text-align: right; border-bottom: 1px solid #d0dddd; padding: .35rem; }
+.allocation-table th:first-child { text-align: left; }
+.allocation-table tfoot { background: #edf8f1; font-weight: 700; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }

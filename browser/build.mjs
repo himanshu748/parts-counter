@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { bixiWeeks } from './bixi.js';
 
 const root = new URL('../', import.meta.url);
 const dist = new URL('dist/', root);
@@ -11,7 +12,7 @@ for (const name of ['index.html', 'style.css', 'app.js', 'worker.js', 'desk.js',
 await cp(new URL('fixtures/catalog.json', root), new URL('catalog.json', dist));
 await cp(new URL('fixtures/evidence.md', root), new URL('evidence.md', dist));
 await cp(new URL('examples/stock.csv', root), new URL('stock-example.csv', dist));
-for (const name of ['week-stock.csv', 'week-example.csv', 'week-bixi.csv', 'CC-BY-4.0.txt']) {
+for (const name of ['week-stock.csv', 'week-example.csv', 'CC-BY-4.0.txt', ...bixiWeeks.map(({ file }) => file)]) {
   await cp(new URL(`examples/${name}`, root), new URL(name, dist));
 }
 const names = ['approvals', 'adapters', 'contention'];

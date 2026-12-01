@@ -60,20 +60,30 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
 });
 
-test('weekly comparison shows preventable conflicts and the preserved approval in Chrome', async (t) => {
+test('four checkout weeks show per-week and aggregate approvals with evidence in Chrome', async (t) => {
   const page = await openDesk(t);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'Compare weekly allocations' }).click();
   const result = page.locator('#compare-week-results');
-  await result.getByRole('heading', { name: /3 preventable conflicts/ }).waitFor();
+  await result.getByText(/4 sampled weeks · 78 → 86 approvals across 100 checkouts/).waitFor();
+  await result.getByText(/9 blocked requests recovered; 1 first-come approvals lost/).waitFor();
   await result.getByRole('link', { name: 'BIXI Montréal public checkout records' }).waitFor();
   assert.equal(await result.getByRole('link', { name: 'CC BY 4.0' }).getAttribute('href'), 'CC-BY-4.0.txt');
-  assert.match(await result.innerText(), /First come: 18 approved · With swaps: 21 approved/);
-  assert.equal(await result.getByText(/Preserves PC-A01/).count(), 3);
-  await result.getByText('Inspect every request and outcome').click();
-  await result.getByText(/BIXI #7 · 2014-04-15 00:05.*still blocked/).waitFor();
+  const table = result.getByRole('table', { name: 'Weekly approvals and recovered requests' });
+  assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].slice(1).map(cell => cell.textContent))),
+    [['22', '18', '21', '3'], ['24', '20', '22', '2'], ['24', '19', '20', '1'], ['30', '21', '23', '3']]);
+  assert.deepEqual(await table.locator('tfoot td').allTextContents(), ['100', '78', '86', '9']);
   if (process.env.FEATURE_SCREENSHOTS) {
-    await page.locator('#planner').screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-real-checkouts.png` });
+    await result.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-four-bixi-weeks.png` });
+  }
+  await result.getByText('2014-04-15 to 2014-04-21 · conflict and approval evidence').click();
+  const firstWeek = result.locator('details').filter({ has: page.getByText('2014-04-15 to 2014-04-21 · conflict and approval evidence') });
+  await firstWeek.getByRole('heading', { name: /3 preventable conflicts/ }).waitFor();
+  assert.equal(await firstWeek.getByText(/Preserves PC-A01/).count(), 3);
+  await firstWeek.getByText('Inspect every request and outcome').click();
+  await firstWeek.getByText(/BIXI #7 · 2014-04-15 00:05.*still blocked/).waitFor();
+  if (process.env.FEATURE_SCREENSHOTS) {
+    await page.locator('#planner').screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-four-bixi-weeks-evidence.png` });
   }
 });
 

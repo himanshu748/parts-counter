@@ -1,3 +1,5 @@
+import { summarizeWeek, summarizeWeeks } from './bixi.js';
+
 const $ = (id) => document.getElementById(id);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const pending = new Map();
@@ -208,14 +210,8 @@ function renderJudgeWeek({ before, after, swap, booking }) {
   );
 }
 
-function renderComparison({ start, due, first, alternative, preventable, swaps }) {
+function allocationEvidence({ start, due, first, alternative, preventable, swaps, file }) {
   const stock = row => [row.capture, row.adapter].filter(Boolean).join(' + ');
-  const source = el('a', 'BIXI Montréal public checkout records');
-  source.href = 'https://donnees.montreal.ca/dataset/bixi-historique-des-deplacements';
-  const license = el('a', 'CC BY 4.0');
-  license.href = 'CC-BY-4.0.txt';
-  const provenance = el('p', 'Source: ');
-  provenance.append(source, ' (', license, '). Station 6214, departures before 06:00 local time. Checkout and return times are real; camera kit assignments, stock and approvals are modeled. This is not a reconstruction of BIXI operations. No desk data changes.');
   const conflicts = el('ul');
   for (const row of preventable) {
     for (const blocker of row.blockedBy) {
@@ -238,16 +234,60 @@ function renderComparison({ start, due, first, alternative, preventable, swaps }
   const outcomes = el('ul');
   first.forEach((row, i) => {
     const next = alternative[i];
-    outcomes.append(el('li', `${row.id} · ${row.start} → ${row.due} · station ${row.from} → ${row.to}: ${row.approval ? stock(row) : 'blocked'} → ${next.approval ? `${stock(next)} (${next.approval})` : 'still blocked'}`));
+    outcomes.append(el('li', `${row.id} · ${row.start} → ${row.due} · station ${row.from} → ${row.to}: ${row.approval ? stock(row) : 'blocked'} → ${next.approval ? `${stock(next)} (${next.approval})` : row.approval ? 'blocked after swaps' : 'still blocked'}`));
   });
   allocations.append(outcomes);
-  $('compare-week-results').replaceChildren(
-    el('h3', 'First come vs. approval-backed swaps'),
-    el('p', `${start} to ${due} · ${first.length} checkouts · oldest start first (ties by source row)`),
-    provenance,
-    el('p', `First come: ${first.filter(row => row.approval).length} approved · With swaps: ${alternative.filter(row => row.approval).length} approved`),
+  const details = el('details');
+  const extract = el('a', 'Download this week’s checkout extract');
+  extract.href = file;
+  extract.download = '';
+  details.append(
+    el('summary', `${start} to ${due} · conflict and approval evidence`), extract,
     el('h4', `${preventable.length} preventable conflicts (blocked requests recovered)`), conflicts,
     el('h4', 'Swaps and approvals preserved'), changes, allocations,
+  );
+  return details;
+}
+
+function renderComparison(weeks) {
+  const source = el('a', 'BIXI Montréal public checkout records');
+  source.href = 'https://donnees.montreal.ca/dataset/bixi-historique-des-deplacements';
+  const license = el('a', 'CC BY 4.0');
+  license.href = 'CC-BY-4.0.txt';
+  const provenance = el('p', 'Source: ');
+  provenance.append(source, ' (', license, '). Real checkout and return times: station 6214, departures before 06:00 local time. Camera kit assignments, stock, approvals, and allocation outcomes are simulated. No desk data changes.');
+  const table = el('table', null, 'allocation-table');
+  const header = el('tr');
+  for (const label of ['Checkout window', 'Checkouts', 'First come', 'With swaps', 'Recovered']) {
+    const th = el('th', label);
+    th.scope = 'col';
+    header.append(th);
+  }
+  const head = el('thead');
+  const body = el('tbody');
+  const foot = el('tfoot');
+  head.append(header);
+  function row(label, { checkouts, firstCome, withSwaps, recovered }) {
+    const tr = el('tr');
+    const th = el('th', label);
+    th.scope = 'row';
+    tr.append(th, ...[checkouts, firstCome, withSwaps, recovered].map(n => el('td', n)));
+    return tr;
+  }
+  for (const week of weeks) {
+    body.append(row(`${week.start} to ${week.due}`, summarizeWeek(week)));
+  }
+  const aggregate = summarizeWeeks(weeks);
+  foot.append(row('All weeks', aggregate));
+  table.append(el('caption', 'Weekly approvals and recovered requests'), head, body, foot);
+  $('compare-week-results').replaceChildren(
+    el('h3', 'First come vs. approval-backed swaps'),
+    el('p', `${weeks.length} sampled weeks · ${aggregate.firstCome} → ${aggregate.withSwaps} approvals across ${aggregate.checkouts} checkouts.`, 'blocker'),
+    el('p', `${aggregate.recovered} blocked requests recovered; ${aggregate.displaced} first-come approvals lost under swaps. Net gain: ${aggregate.withSwaps - aggregate.firstCome}.`),
+    provenance,
+    table,
+    el('p', 'Each week starts with the same simulated stock. Both policies process the same requests oldest first, with ties broken by source row.'),
+    ...weeks.map(allocationEvidence),
   );
 }
 

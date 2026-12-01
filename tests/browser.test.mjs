@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initSync, RelateDb } from '@relate/relate-wasm';
 import { desk } from '../browser/desk.js';
-import { bixiLoans } from '../browser/bixi.js';
+import { bixiLoans, bixiWeeks, summarizeWeek, summarizeWeeks } from '../browser/bixi.js';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 initSync({ module: await readFile(new URL(import.meta.resolve('@relate/relate-wasm/relate_bg.wasm'))) });
@@ -73,6 +73,27 @@ test('weekly allocation replays real checkout windows without replacing approval
     assert.equal(nextCheckout.start, lastCheckout.due);
     assert.equal(nextCheckout.approval, 'PC-A01');
     assert.deepEqual(counter.week(start), before);
+  } finally {
+    db.free();
+  }
+});
+
+test('the four BIXI weeks use distinct real windows and report net gains separately from recovered requests', async () => {
+  const { db, counter } = fixture(() => bixiWeeks[0].start);
+  try {
+    counter.importStock(await read('examples/week-stock.csv'));
+    const plans = await Promise.all(bixiWeeks.map(async ({ start, file }) => {
+      const loans = bixiLoans(await read(`examples/${file}`));
+      const plan = counter.compareWeek(start, loans);
+      assert.equal(plan.first.length, loans.length);
+      assert.ok(loans.every(row => row.start.slice(0, 10) >= start && row.start.slice(0, 10) <= plan.due && row.from === '6214' && row.start.slice(11) < '06:00'));
+      return plan;
+    }));
+    assert.deepEqual(plans.map(plan => Object.values(summarizeWeek(plan))), [
+      [22, 18, 21, 3, 0], [24, 20, 22, 2, 0], [24, 19, 20, 1, 0], [30, 21, 23, 3, 1],
+    ]);
+    assert.deepEqual(summarizeWeeks(plans), { checkouts: 100, firstCome: 78, withSwaps: 86, recovered: 9, displaced: 1 });
+    assert.equal(counter.week().bookings.length, 0);
   } finally {
     db.free();
   }
