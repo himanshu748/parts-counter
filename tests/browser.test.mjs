@@ -45,6 +45,21 @@ test('the graph week planner reports inclusive overlaps and evidence-backed free
   }
 });
 
+test('a failed week import leaves the previous reservation schedule intact', async () => {
+  const { db, counter } = fixture(() => '2027-01-11');
+  try {
+    const csv = await read('examples/week-example.csv');
+    const saved = counter.importBookings(csv, '2027-01-11');
+    assert.equal(saved.bookings.length, 3);
+    const changed = csv.replace('Slide scan', 'Replacement');
+    assert.throws(() => counter.importBookings(changed, '10000-01-01'), /valid week start/);
+    assert.throws(() => counter.importBookings(changed, '9999-12-31'), /before year 10000/);
+    assert.deepEqual(counter.week('2027-01-11'), saved);
+  } finally {
+    db.free();
+  }
+});
+
 test('return dates round-trip and overdue reservations keep holding shared stock', () => {
   let today = '2026-12-01';
   const { db, counter } = fixture(() => today);

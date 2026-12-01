@@ -107,23 +107,34 @@ export function desk(db, queries, today = localDate) {
              c.id AS capture, a.id AS adapter ORDER BY b.start_on, b.id`);
   }
 
-  function importBookings(text) {
+  function importBookings(text, start = today()) {
+    const range = weekRange(start);
     const rows = parseBookings(text);
     for (const [i, row] of rows.entries()) {
       if (!approvedRoutes(row.kit).some(({ capture, adapter }) => capture === row.capture && adapter === row.adapter)) {
         throw new Error(`CSV row ${i + 2}: no approved stocked route for ${row.kit} using those items.`);
       }
     }
+    rows.sort((a, b) => order(a.start, b.start) || order(a.id, b.id));
+    const plan = planWeek(range, rows);
     replace(snapshot(), rows);
+    return plan;
   }
 
-  function week(start = today()) {
+  function weekRange(start) {
     if (!validReturnDate(start)) throw new Error('Choose a valid week start date.');
     const end = new Date(`${start}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 6);
     const range = { start, due: end.toISOString().slice(0, 10) };
     if (!validReturnDate(range.due)) throw new Error('Choose a week ending before year 10000.');
-    const rows = bookings();
+    return range;
+  }
+
+  function week(start = today()) {
+    return planWeek(weekRange(start), bookings());
+  }
+
+  function planWeek(range, rows) {
     const current = today();
     const held = run(`
       MATCH (r:Reservation)-[:HOLDS]->(i:Item)
@@ -140,7 +151,7 @@ export function desk(db, queries, today = localDate) {
       ...range,
       bookings: booked.map((row) => {
         const items = routeItems(row);
-        const duringWeek = row.start > start ? row.start : start;
+        const duringWeek = row.start > range.start ? row.start : range.start;
         const concurrent = rows.filter((other) => other.id !== row.id && overlap(other, row));
         const conflicts = concurrent.filter((other) => overlap(other, range))
           .map((other) => ({ id: other.id, kit: other.kit === row.kit,
