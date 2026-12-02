@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initSync, RelateDb } from '@relate/relate-wasm';
 import { desk } from '../browser/desk.js';
-import { bixiLoans, bixiWeeks, summarizeWeek, summarizeWeeks } from '../browser/bixi.js';
+import { bixiLoans, bixiWeeks, recoveryReceipts, summarizeWeek, summarizeWeeks } from '../browser/bixi.js';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 initSync({ module: await readFile(new URL(import.meta.resolve('@relate/relate-wasm/relate_bg.wasm'))) });
@@ -87,6 +87,18 @@ test('the four BIXI weeks use distinct real windows and report net gains separat
       const plan = counter.compareWeek(start, loans);
       assert.equal(plan.first.length, loans.length);
       assert.ok(loans.every(row => row.start.slice(0, 10) >= start && row.start.slice(0, 10) <= plan.due && row.from === '6214' && row.start.slice(11) < '06:00'));
+      const receipts = recoveryReceipts(plan);
+      assert.deepEqual(receipts.map(({ before }) => before.id), plan.preventable.map(row => row.id));
+      for (const { before, after, blockers } of receipts) {
+        assert.deepEqual([before.start, before.due], [after.start, after.due]);
+        assert.ok(after.approval && !before.approval && blockers.length > 0);
+        for (const blocker of blockers) {
+          assert.equal(blocker.id, blocker.before.id);
+          assert.ok(blocker.before.approval);
+          assert.ok(blocker.before.start < before.due && before.start < blocker.before.due);
+          assert.equal(blocker.after, plan.alternative.find(row => row.id === blocker.id));
+        }
+      }
       return plan;
     }));
     assert.deepEqual(plans.map(plan => Object.values(summarizeWeek(plan))), [
