@@ -32,6 +32,14 @@ export function recoveryReceipts({ first, alternative }) {
   });
 }
 
+export function checkoutTimeline({ first, alternative }) {
+  return [...new Set(first.flatMap(({ start, due }) => [start, due]))].sort().map(at => {
+    const active = rows => rows.filter(row => row.approval && row.start <= at && at < row.due);
+    return { at, started: first.filter(row => row.start === at), returned: first.filter(row => row.due === at),
+      firstCome: active(first), withSwaps: active(alternative) };
+  });
+}
+
 export function bixiLoans(csv) {
   const [header, ...lines] = csv.trim().split(/\r?\n/);
   if (header !== 'source_row,start_date,start_station_code,end_date,end_station_code' || !lines.length)

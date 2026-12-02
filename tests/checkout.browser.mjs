@@ -73,6 +73,14 @@ test('four checkout weeks show per-week and aggregate approvals with evidence in
   assert.deepEqual(await table.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.cells].slice(1).map(cell => cell.textContent))),
     [['22', '18', '21', '3'], ['24', '20', '22', '2'], ['24', '19', '20', '1'], ['30', '21', '23', '3']]);
   assert.deepEqual(await table.locator('tfoot td').allTextContents(), ['100', '78', '86', '9']);
+  const clock = result.locator('.checkout-timeline');
+  assert.equal(await clock.getByLabel('Replay moment (Montréal time)').inputValue(), '2014-04-15 00:01');
+  assert.equal(await clock.getByRole('region', {name:'First come'}).getByText(/BIXI #5/).count(), 0);
+  await clock.getByRole('region', {name:'With approved swaps'}).getByText(/BIXI #5 · A-05 \+ H-04 · PC-A01/).waitFor();
+  if (process.env.FEATURE_SCREENSHOTS) await clock.screenshot({path:`${process.env.FEATURE_SCREENSHOTS}/parts-counter-checkout-clock.png`});
+  await clock.getByLabel('Replay moment (Montréal time)').selectOption('2014-04-15 00:11');
+  assert.match(await clock.getByRole('status').textContent(), /returns: BIXI #3/);
+  assert.equal(await clock.getByRole('region', {name:'First come'}).getByText(/BIXI #3 ·/).count(), 0);
   if (process.env.FEATURE_SCREENSHOTS) {
     await result.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-four-bixi-weeks.png` });
   }

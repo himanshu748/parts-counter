@@ -41,5 +41,11 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 .swap-receipts h5 { font-size: 1rem; margin: 0; }
 .swap-receipts p, .swap-receipts ol { margin: .45rem 0 0; }
 .swap-receipts ol { padding-left: 1.35rem; }
+.checkout-timeline { padding: .8rem; border: 1px solid #d0dddd; border-radius: .4rem; }
+.checkout-timeline select { display: block; max-width: 100%; margin-block: .25rem .75rem; }
+.checkout-holds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .75rem; }
+.checkout-holds section { min-width: 0; }
+.checkout-holds h5 { margin-block: .25rem; font-size: 1rem; }
+.checkout-holds ul { padding-left: 1.25rem; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
