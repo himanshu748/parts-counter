@@ -1,4 +1,4 @@
-import { recoveryReceipts, summarizeWeek, summarizeWeeks } from './bixi.js';
+import { checkoutTimeline, recoveryReceipts, summarizeWeek, summarizeWeeks } from './bixi.js';
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -210,6 +210,59 @@ function renderJudgeWeek({ before, after, swap, booking }) {
   );
 }
 
+function timelineView(weeks) {
+  const panel = el('section', null, 'checkout-timeline');
+  const week = el('select');
+  const moment = el('select');
+  week.id = 'checkout-week';
+  moment.id = 'checkout-moment';
+  const weekLabel = el('label', 'Checkout week');
+  const momentLabel = el('label', 'Replay moment (Montréal time)');
+  weekLabel.htmlFor = week.id;
+  momentLabel.htmlFor = moment.id;
+  for (const row of weeks) {
+    const option = el('option', row.start);
+    option.value = row.start;
+    week.append(option);
+  }
+  const event = el('p');
+  event.setAttribute('role', 'status');
+  const holds = el('div', null, 'checkout-holds');
+  let frames;
+  function renderMoment() {
+    const frame = frames[moment.selectedIndex];
+    const ids = rows => rows.map(row => row.id).join(', ') || 'none';
+    event.textContent = `Real BIXI events · checkouts: ${ids(frame.started)} · returns: ${ids(frame.returned)}.`;
+    const lane = (label, rows) => {
+      const section = el('section');
+      section.setAttribute('aria-label', label);
+      section.append(el('h5', label));
+      if (!rows.length) section.append(el('p', 'No stock held.'));
+      else {
+        const list = el('ul');
+        for (const row of rows) list.append(el('li', `${row.id} · ${[row.capture, row.adapter].filter(Boolean).join(' + ')} · ${row.approval} · returns ${row.due}`));
+        section.append(list);
+      }
+      return section;
+    };
+    holds.replaceChildren(lane('First come', frame.firstCome), lane('With approved swaps', frame.withSwaps));
+  }
+  function renderWeek() {
+    const row = weeks[week.selectedIndex];
+    frames = checkoutTimeline(row);
+    moment.replaceChildren(...frames.map(({ at }) => el('option', at)));
+    const recovered = recoveryReceipts(row)[0];
+    if (recovered) moment.value = recovered.before.start;
+    renderMoment();
+  }
+  week.addEventListener('change', renderWeek);
+  moment.addEventListener('change', renderMoment);
+  panel.append(el('h4', 'Replay the checkout clock'), el('p', 'Checkout and return times are real; kit routes, stock held and approvals are simulated. A return frees that stock at the shown minute.'),
+    weekLabel, week, momentLabel, moment, event, holds);
+  renderWeek();
+  return panel;
+}
+
 function allocationEvidence(week) {
   const { start, due, first, alternative, preventable, swaps, file } = week;
   const stock = row => [row.capture, row.adapter].filter(Boolean).join(' + ');
@@ -311,6 +364,7 @@ function renderComparison(weeks) {
     provenance,
     table,
     el('p', 'Each week starts with the same simulated stock. Both policies process the same requests oldest first, with ties broken by source row.'),
+    timelineView(weeks),
     ...weeks.map(allocationEvidence),
   );
 }
