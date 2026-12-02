@@ -1,5 +1,9 @@
 # Parts Counter
 
+A shared-parts planning desk that shows when kits compete for stock.
+[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/).
+[Judge proof and limits](PROOF.md).
+
 **[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** ·
 [Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
 [Relate hackathon entry](https://devpost.com/software/parts-counter)
