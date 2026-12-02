@@ -82,6 +82,12 @@ self.onmessage = ({ data }) => {
         self.postMessage({ id, result: counter.week(value || undefined) });
         return;
       }
+      else if (op === 'previewWeekSwap') {
+        const before = counter.week(value.start);
+        const after = counter.previewSwap(value.start, value.id, value.swap);
+        self.postMessage({ id, result: { before, after } });
+        return;
+      }
       else if (op === 'previewStock') {
         self.postMessage({ id, result: counter.previewStock(value) });
         return;
