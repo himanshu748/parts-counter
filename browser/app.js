@@ -167,6 +167,7 @@ function weekSummary({ start, due, bookings }) {
 }
 
 function renderWeek({ start, cleared, ...plan }) {
+  $('week-swap-preview').replaceChildren();
   $('week-start').value = start;
   $('week-status').textContent = cleared ? 'Reservation schedule cleared.' : weekSummary({ start, ...plan });
   $('week-receipt').replaceChildren();
@@ -181,10 +182,11 @@ function renderWeek({ start, cleared, ...plan }) {
       });
     }));
   }
-  renderBookings($('week-results'), plan.bookings);
+  const preview = (id, swap) => perform('previewWeekSwap', { start, id, swap });
+  renderBookings($('week-results'), plan.bookings, preview);
 }
 
-function renderBookings(results, bookings) {
+function renderBookings(results, bookings, preview) {
   results.replaceChildren();
   for (const row of bookings) {
     const card = el('article', null, row.conflicts.length ? 'not-ready' : '');
@@ -204,6 +206,7 @@ function renderBookings(results, bookings) {
         source.href = link;
         item.append(' · ', source);
       }
+      if (preview) item.append(' · ', act(`Preview ${swap.approval} for ${row.id}`, () => preview(row.id, swap)));
       swaps.append(item);
     }
     if (row.swaps.length) card.append(swaps);
@@ -392,6 +395,7 @@ function renderComparison(weeks) {
 
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
+  if (op === 'previewWeekSwap') $('week-swap-preview').replaceChildren();
   busy = true;
   document.querySelectorAll('button, select, input').forEach((node) => { node.disabled = true; });
   $('notice').textContent = '';
@@ -405,6 +409,17 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       showStockReport(result, value);
     } else if (op === 'week' || op === 'importBookings') {
       renderWeek(result);
+    } else if (op === 'previewWeekSwap') {
+      const panel = $('week-swap-preview');
+      const heading = el('h3', `Swap preview · ${value.id}`);
+      heading.tabIndex = -1;
+      panel.replaceChildren(
+        heading,
+        el('p', `Before: ${weekSummary(result.before)}`),
+        el('p', `With ${value.swap.approval}: ${weekSummary(result.after)}`),
+        el('p', 'Read-only preview. The schedule and stock were not changed.'),
+      );
+      heading.focus();
     } else if (op === 'judgeWeek') {
       renderJudgeWeek(result);
     } else if (op === 'compareWeek') {
@@ -417,7 +432,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderWeek(await request('week', $('week-start').value));
     }
   } catch (error) {
-    $(op === 'compareWeek' ? 'compare-week-results' : op === 'judgeWeek' ? 'judge-week-results' : op === 'week' || op === 'importBookings' ? 'week-status' : 'notice').textContent = error.message;
+    $(op === 'compareWeek' ? 'compare-week-results' : op === 'judgeWeek' ? 'judge-week-results' : ['week', 'importBookings', 'previewWeekSwap'].includes(op) ? 'week-status' : 'notice').textContent = error.message;
     if (!canUseDesk) {
       $('storage').textContent = 'Desk unavailable · Close other desk tabs and reload.';
       $('decision').replaceChildren();
