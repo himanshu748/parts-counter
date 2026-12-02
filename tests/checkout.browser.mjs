@@ -79,6 +79,16 @@ test('four checkout weeks show per-week and aggregate approvals with evidence in
   await result.getByText('2014-04-15 to 2014-04-21 · conflict and approval evidence').click();
   const firstWeek = result.locator('details').filter({ has: page.getByText('2014-04-15 to 2014-04-21 · conflict and approval evidence') });
   await firstWeek.getByRole('heading', { name: /3 preventable conflicts/ }).waitFor();
+  const receipts = firstWeek.locator('.swap-receipts');
+  assert.equal(await receipts.getByRole('article').count(), 3);
+  const receipt = receipts.getByRole('article').first();
+  await receipt.getByText(/real BIXI checkout: 2014-04-15 \d\d:\d\d → 2014-04-15 \d\d:\d\d/i).waitFor();
+  await receipt.getByText(/First come: BIXI #\d+ held H-02.*real checkout.*With swaps:/i).waitFor();
+  await receipt.getByText(/Approved.*H-04.*Simulated approval: PC-A01/i).waitFor();
+  assert.ok(await receipt.getByRole('link', { name: 'Inspect approval' }).getAttribute('href'));
+  if (process.env.FEATURE_SCREENSHOTS) {
+    await receipts.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-counter-bixi-swap-receipts.png` });
+  }
   assert.equal(await firstWeek.getByText(/Preserves PC-A01/).count(), 3);
   await firstWeek.getByText('Inspect every request and outcome').click();
   await firstWeek.getByText(/BIXI #7 · 2014-04-15 00:05.*still blocked/).waitFor();

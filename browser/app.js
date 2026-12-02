@@ -1,4 +1,4 @@
-import { summarizeWeek, summarizeWeeks } from './bixi.js';
+import { recoveryReceipts, summarizeWeek, summarizeWeeks } from './bixi.js';
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -210,13 +210,35 @@ function renderJudgeWeek({ before, after, swap, booking }) {
   );
 }
 
-function allocationEvidence({ start, due, first, alternative, preventable, swaps, file }) {
+function allocationEvidence(week) {
+  const { start, due, first, alternative, preventable, swaps, file } = week;
   const stock = row => [row.capture, row.adapter].filter(Boolean).join(' + ');
-  const conflicts = el('ul');
-  for (const row of preventable) {
-    for (const blocker of row.blockedBy) {
-      conflicts.append(el('li', `${row.id} vs. ${blocker.id} · ${blocker.items.join(', ') || 'same kit'}`));
+  const receipts = el('div', null, 'swap-receipts');
+  for (const { before, after, blockers } of recoveryReceipts(week)) {
+    const receipt = el('article');
+    const heading = el('h5', `${before.id} · recovered`);
+    const times = row => `${row.start} → ${row.due}`;
+    const chain = el('ol');
+    chain.append(el('li', `Requested ${stock(before)} for ${before.kit} (simulated).`));
+    for (const blocker of blockers) {
+      const overlap = blocker.before ? ` · real checkout ${times(blocker.before)}` : '';
+      const outcome = !blocker.after ? '' : blocker.after.approval
+        ? `. With swaps: ${stock(blocker.after)}` : '. With swaps: not allocated';
+      chain.append(el('li', `First come: ${blocker.id} held ${blocker.items.join(', ') || 'the same kit'}${overlap}${outcome}.`));
     }
+    const why = before.capture === after.capture && before.adapter === after.adapter
+      ? `Approved the requested ${stock(after)}: the earlier allocations no longer conflict.`
+      : `Approved ${stock(after)} instead: this stocked route did not conflict with earlier allocations.`;
+    const decision = el('li', `${why} Simulated approval: ${after.approval}.`);
+    const href = evidence(after.evidence);
+    if (href) {
+      const link = el('a', 'Inspect approval');
+      link.href = href;
+      decision.append(' ', link);
+    }
+    chain.append(decision);
+    receipt.append(heading, el('p', `Real BIXI checkout: ${times(before)} (Montréal local time)`), chain);
+    receipts.append(receipt);
   }
   const changes = el('ul');
   for (const row of swaps) {
@@ -243,7 +265,9 @@ function allocationEvidence({ start, due, first, alternative, preventable, swaps
   extract.download = '';
   details.append(
     el('summary', `${start} to ${due} · conflict and approval evidence`), extract,
-    el('h4', `${preventable.length} preventable conflicts (blocked requests recovered)`), conflicts,
+    el('h4', `${preventable.length} preventable conflicts (blocked requests recovered)`),
+    el('p', 'Swap receipts: only the BIXI checkouts and returns are real. Stock, kits, conflicts and approvals are simulated.'),
+    receipts,
     el('h4', 'Swaps and approvals preserved'), changes, allocations,
   );
   return details;

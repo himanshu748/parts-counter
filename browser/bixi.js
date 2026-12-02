@@ -22,6 +22,16 @@ export function summarizeWeeks(weeks) {
   }, { checkouts: 0, firstCome: 0, withSwaps: 0, recovered: 0, displaced: 0 });
 }
 
+export function recoveryReceipts({ first, alternative }) {
+  const outcomes = new Map(first.map((row, i) => [row.id, { before: row, after: alternative[i] }]));
+  return first.flatMap((before, i) => {
+    const after = alternative[i];
+    if (before.approval || !after.approval) return [];
+    const blockers = before.blockedBy.map(conflict => ({ ...conflict, ...outcomes.get(conflict.id) }));
+    return [{ before, after, blockers }];
+  });
+}
+
 export function bixiLoans(csv) {
   const [header, ...lines] = csv.trim().split(/\r?\n/);
   if (header !== 'source_row,start_date,start_station_code,end_date,end_station_code' || !lines.length)

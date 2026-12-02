@@ -36,5 +36,10 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 .allocation-table th, .allocation-table td { text-align: right; border-bottom: 1px solid #d0dddd; padding: .35rem; }
 .allocation-table th:first-child { text-align: left; }
 .allocation-table tfoot { background: #edf8f1; font-weight: 700; }
+.swap-receipts { display: grid; gap: .75rem; }
+.swap-receipts article { padding: .8rem; border: 1px solid #d0dddd; border-left: .25rem solid #287553; border-radius: .4rem; }
+.swap-receipts h5 { font-size: 1rem; margin: 0; }
+.swap-receipts p, .swap-receipts ol { margin: .45rem 0 0; }
+.swap-receipts ol { padding-left: 1.35rem; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
