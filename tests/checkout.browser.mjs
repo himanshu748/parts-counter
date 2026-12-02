@@ -54,6 +54,17 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   await annex.getByText('Intake workshop: H-02').waitFor();
   await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
   assert.equal(await annex.getByRole('link', { name: 'Approval evidence' }).getAttribute('href'), './evidence.md#pc-a01');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download week conflict receipt' }).click();
+  const receiptFile = await download;
+  assert.equal(receiptFile.suggestedFilename(), 'parts-counter-week-2027-01-11.json');
+  const receipt = JSON.parse(await readFile(await receiptFile.path(), 'utf8'));
+  assert.equal(receipt.kind, 'parts-counter-week-conflicts');
+  assert.equal(receipt.start, '2027-01-11');
+  assert.equal(receipt.due, '2027-01-17');
+  const booking = receipt.bookings.find(row => row.id === 'Annex archive');
+  assert.deepEqual(booking.conflicts, [{ id: 'Intake workshop', kit: false, items: ['H-02'] }]);
+  assert.ok(booking.swaps.some(row => row.capture === 'A-05' && row.adapter === 'H-04' && row.approval === 'PC-A01'));
   assert.equal(await page.locator('#reservations').getByText('Annex archive', { exact: false }).count(), 0);
   assert.ok(await page.evaluate(() => [...document.styleSheets].some((sheet) => sheet.href?.endsWith('/style.css'))));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
