@@ -54,10 +54,16 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   await annex.getByText('Intake workshop: H-02').waitFor();
   await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
   assert.equal(await annex.getByRole('link', { name: 'Approval evidence' }).getAttribute('href'), './evidence.md#pc-a01');
-  await annex.getByRole('button', { name: 'Preview PC-A01 for Annex archive' }).click();
   const preview = page.locator('#week-swap-preview');
+  assert.equal(await preview.getAttribute('aria-live'), 'polite');
+  assert.equal(await preview.getAttribute('hidden'), null);
+  assert.equal(await preview.textContent(), '');
+  const previewButton = annex.getByRole('button', { name: 'Preview PC-A01 for Annex archive' });
+  await previewButton.press('Enter');
   await preview.getByText(/Before: .*2 with conflicts/).waitFor();
   await preview.getByText(/With PC-A01: .*0 with conflicts/).waitFor();
+  assert.equal(await preview.getByRole('heading', { name: 'Swap preview · Annex archive' })
+    .evaluate(heading => heading === document.activeElement), true);
   assert.equal(await annex.getByText('Intake workshop: H-02').count(), 1);
   if (process.env.SWAP_SCREENSHOT) await preview.screenshot({ path: process.env.SWAP_SCREENSHOT });
   const download = page.waitForEvent('download');

@@ -167,7 +167,6 @@ function weekSummary({ start, due, bookings }) {
 }
 
 function renderWeek({ start, cleared, ...plan }) {
-  $('week-swap-preview').hidden = true;
   $('week-swap-preview').replaceChildren();
   $('week-start').value = start;
   $('week-status').textContent = cleared ? 'Reservation schedule cleared.' : weekSummary({ start, ...plan });
@@ -396,7 +395,7 @@ function renderComparison(weeks) {
 
 async function perform(op = 'view', value, kit = $('kit').value) {
   if (busy) return;
-  if (op === 'previewWeekSwap') $('week-swap-preview').hidden = true;
+  if (op === 'previewWeekSwap') $('week-swap-preview').replaceChildren();
   busy = true;
   document.querySelectorAll('button, select, input').forEach((node) => { node.disabled = true; });
   $('notice').textContent = '';
@@ -412,13 +411,15 @@ async function perform(op = 'view', value, kit = $('kit').value) {
       renderWeek(result);
     } else if (op === 'previewWeekSwap') {
       const panel = $('week-swap-preview');
+      const heading = el('h3', `Swap preview · ${value.id}`);
+      heading.tabIndex = -1;
       panel.replaceChildren(
-        el('h3', `Swap preview · ${value.id}`),
+        heading,
         el('p', `Before: ${weekSummary(result.before)}`),
         el('p', `With ${value.swap.approval}: ${weekSummary(result.after)}`),
         el('p', 'Read-only preview. The schedule and stock were not changed.'),
       );
-      panel.hidden = false;
+      heading.focus();
     } else if (op === 'judgeWeek') {
       renderJudgeWeek(result);
     } else if (op === 'compareWeek') {
