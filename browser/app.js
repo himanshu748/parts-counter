@@ -22,6 +22,15 @@ function act(label, action) {
   return button;
 }
 
+function downloadJson(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const download = el('a');
+  download.href = url;
+  download.download = name;
+  download.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 worker.onmessage = ({ data: { id, result, error } }) => {
   const request = pending.get(id);
   if (!request) return;
@@ -160,6 +169,18 @@ function weekSummary({ start, due, bookings }) {
 function renderWeek({ start, cleared, ...plan }) {
   $('week-start').value = start;
   $('week-status').textContent = cleared ? 'Reservation schedule cleared.' : weekSummary({ start, ...plan });
+  $('week-receipt').replaceChildren();
+  if (plan.bookings.length) {
+    $('week-receipt').append(act('Download week conflict receipt', () => {
+      downloadJson(`parts-counter-week-${start}.json`, {
+        kind: 'parts-counter-week-conflicts',
+        version: 1,
+        note: 'Read-only planning snapshot. Swaps are suggestions, not reservations or changes to stock.',
+        start,
+        ...plan,
+      });
+    }));
+  }
   renderBookings($('week-results'), plan.bookings);
 }
 
@@ -377,12 +398,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
   try {
     const result = await request(op, value, kit);
     if (op === 'export' || op === 'readiness') {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }));
-      const download = el('a');
-      download.href = url;
-      download.download = op === 'export' ? 'parts-counter-catalog.json' : 'parts-counter-readiness.json';
-      download.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadJson(op === 'export' ? 'parts-counter-catalog.json' : 'parts-counter-readiness.json', result);
     } else if (op === 'previewReturn') {
       renderReservations(result.reservations, result.returnPreview);
     } else if (op === 'previewStock') {
