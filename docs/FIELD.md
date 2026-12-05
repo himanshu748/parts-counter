@@ -45,5 +45,5 @@ explicit. Don't add vector search simply to match competitors' feature lists.
 
 | Entry | Context / function / use / repro / idea | Total | Remaining gap |
 | --- | --- | ---: | --- |
-| Parts Counter | 28 / 22 / 17 / 13 / 8 | 88 | No hosted or zero-install demo; no validation yet with a real lending desk's issued stock and bench approvals. |
+| Parts Counter | 28 / 23 / 18 / 14 / 8 | 91 | Zero-install browser desk is live and the BIXI checkout-time replay is reproducible; no validation yet with a real lending desk's issued stock and bench approvals. |
 | Memory PR | 29 / 23 / 18 / 14 / 9 | 93 | Browser now gives the exact witness and an exportable receipt; independent agent trials still show no outcome advantage. |

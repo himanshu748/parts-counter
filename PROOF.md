@@ -6,6 +6,6 @@ A shared-parts planning desk that shows when kits compete for stock.
 
 | Claim | Evidence | How to verify |
 | --- | --- | --- |
-| A read-only swap preview resolves the sample week's overlap. | [Open evidence](docs/DEVPOST.md) | Import the sample week and preview PC-A01: two conflicting bookings become zero. |
+| Real checkout-time replay recovers blocked requests without hiding displaced approvals. | [Open evidence](docs/BIXI_REPLAY.md) | Across 100 public BIXI checkout windows, first-come approves 78 and approved swaps approve 86; 9 blocked requests are recovered, 1 first-come approval is displaced, net +8. |
 
-**Limits.** The preview does not modify stock or reserve equipment, and the sample is not measured production impact.
+**Limits.** Only the checkout and return times are real. Kit assignments, stock, conflicts and approvals are simulated, so the replay demonstrates the allocation mechanism rather than BIXI operations or production impact.
