@@ -7,6 +7,9 @@ allocation blocks.
 
 ## Exact result
 
+![Browser replay evidence: 78 first-come approvals versus 86 with approved swaps across 100 real checkout windows](evidence/bixi-replay.png)
+
+
 | Window | Real checkouts | First-come approvals | With approved swaps | Recovered blocked requests | Displaced first-come approvals |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 2014-04-15 to 2014-04-21 | 22 | 18 | 21 | 3 | 0 |
