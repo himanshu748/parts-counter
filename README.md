@@ -166,6 +166,14 @@ undated or overdue holds block from today until released. This does not reserve,
 substitute stock automatically. Catalog replacement and reset clear the plan;
 stock CSV imports preserve it.
 
+The planner also includes a reproducible checkout-time replay using adapted
+public BIXI Montréal records. Across 100 real checkout windows in four weeks,
+first-come allocation approves 78 requests and approval-aware swaps approve
+86; 9 blocked requests are recovered, 1 first-come approval is displaced, for
+a net gain of 8. Only the checkout and return times are real; kit assignments,
+stock, conflicts and approvals are simulated. See [the replay evidence](docs/BIXI_REPLAY.md)
+for the exact table, source, method and limits.
+
 ## What connects to what
 
 ```text

@@ -32,6 +32,10 @@ history by physical asset.
 
 Open the [browser desk](https://himanshu748.github.io/parts-counter/) and use **Week planner** to import dated reservations. The Relate graph finds overlaps on specific inventory units and shows available swaps with their approval citations. In the sample week, two bookings overlap on H-02; approval PC-A01 covers an alternative for Annex.
 
+## Real checkout-time replay
+
+The planner replays **100 real BIXI Montréal public checkout/return records** from four weeks in April–May 2014 against a simulated equipment catalog. First-come allocation approves **78** requests; Relate's approval-aware swaps approve **86**. Nine blocked requests are recovered, one first-come approval is displaced, for a net gain of eight. Only the BIXI checkout and return times are real; kits, stock, conflicts and approvals are simulated, so this demonstrates the allocation mechanism rather than BIXI operations. See [the replay evidence](BIXI_REPLAY.md) for exact weekly rows, source, method and reproduction.
+
 ## What Relate does
 
 Embedded Relate matches host, mode, model, approval and physical stock in
