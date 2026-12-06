@@ -8,6 +8,34 @@ available substitutes are actually approved.
 [Relate hackathon entry](https://devpost.com/software/parts-counter) ·
 [Judge proof and limits](PROOF.md)
 
+## At a glance
+
+- **What it does:** tells a lending-desk operator whether an equipment kit can
+  go out right now, using only approved part combinations and physical items
+  that are actually free, and reserves the whole combination or nothing.
+- **Who it is for:** a single equipment-lending desk (the fixture is small
+  media-digitization kits) where similar-looking parts and shared stock make
+  "approved" and "available" easy to confuse.
+- **How it uses Relate:**
+  - *Embedded Python* (`relate-db==1.4.0`): the local desk and CLI open a
+    single-file `.rl` store ([`fixtures/counter.rl`](fixtures/counter.rl),
+    copied to `.local/counter.rl` on first run).
+  - *Cypher*: route, approval and shared-stock decisions are Cypher queries in
+    [`parts_counter/queries/`](parts_counter/queries).
+  - *Transactions*: checkout re-checks the graph and writes every `HOLDS`
+    relationship or none ([`parts_counter/counter.py`](parts_counter/counter.py)).
+  - *WebAssembly* (`@relate/relate-wasm` 1.4.0): the zero-install browser desk
+    runs the same decision Cypher in a worker ([`browser/worker.js`](browser/worker.js)).
+- **Quickstart:** `git clone https://github.com/himanshu748/parts-counter.git && cd parts-counter && bash setup.sh serve`,
+  then open http://127.0.0.1:8000. Details in [Start in one command](#start-in-one-command).
+- **API keys:** none. No LLM, paid service, account or external API is used.
+- **Demo:** [1:55 video](https://youtu.be/NPQqKiMxpqk) ·
+  [live browser desk](https://himanshu748.github.io/parts-counter/).
+- **Third-party tools:** Relate 1.4.0 (Python and WASM); Playwright Core for
+  browser tests. AI tools: Devin assisted with research, implementation, tests
+  and documentation (see [Originality, AI use, and license](#originality-ai-use-and-license)).
+- **License:** [MIT](LICENSE).
+
 For a one-minute judge walkthrough, open the [Week planner](https://himanshu748.github.io/parts-counter/#planner)
 and click **Load judge
 week**. Two bookings overlap on H-02. Relate finds H-04 as an available swap
