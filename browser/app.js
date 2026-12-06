@@ -54,7 +54,7 @@ function request(op, value, kit) {
 function evidenceLink(value, label) {
   const fixture = /^fixtures\/evidence\.md#(pc-[a-z]\d+)$/i.exec(value);
   let href;
-  if (fixture) href = './evidence.html#' + fixture[1].toLowerCase();
+  if (fixture) href = './evidence.html?from=desk#' + fixture[1].toLowerCase();
   else {
     try {
       const link = new URL(value);

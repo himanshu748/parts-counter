@@ -26,9 +26,24 @@ await writeFile(new URL('evidence.html', dist), `<!doctype html>
 <title>Approval records · Parts Counter</title>
 <link rel="stylesheet" href="./style.css">
 <main>
-  <nav aria-label="Parts Counter"><a href="./">Back to Parts Counter</a></nav>
+  <nav aria-label="Parts Counter">
+    <a id="open-desk" href="./" hidden>Open Parts Counter</a>
+    <div id="return-to-desk" hidden>
+      <button type="button">Return to open desk</button>
+      <p>If this tab stays open, switch back to the Parts Counter tab.</p>
+    </div>
+  </nav>
   ${evidenceHtml}
 </main>
+<script>
+  if (new URLSearchParams(location.search).get('from') === 'desk') {
+    const section = document.getElementById('return-to-desk');
+    section.hidden = false;
+    section.querySelector('button').addEventListener('click', () => window.close());
+  } else {
+    document.getElementById('open-desk').hidden = false;
+  }
+</script>
 </html>
 `);
 await cp(new URL('examples/stock.csv', root), new URL('stock-example.csv', dist));

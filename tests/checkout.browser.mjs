@@ -58,7 +58,7 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   await annex.getByText('Intake workshop: H-02').waitFor();
   await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
   const approval = annex.getByRole('link', { name: 'Approval evidence' });
-  assert.equal(await approval.getAttribute('href'), './evidence.html#pc-a01');
+  assert.equal(await approval.getAttribute('href'), './evidence.html?from=desk#pc-a01');
   const preview = page.locator('#week-swap-preview');
   assert.equal(await preview.getAttribute('aria-live'), 'polite');
   assert.equal(await preview.getAttribute('hidden'), null);
@@ -90,8 +90,14 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   await evidencePage.getByRole('heading', { name: 'PC-A01', exact: true }).and(evidencePage.locator(':target')).waitFor();
   await evidencePage.getByText(/not claims about real hardware/).waitFor();
   await evidencePage.getByText("the week planner's spare H-04 are separate physical copies of HUB-3").waitFor();
-  await evidencePage.close();
+  assert.equal(await evidencePage.getByRole('link', { name: 'Open Parts Counter' }).count(), 0);
+  await Promise.all([
+    evidencePage.waitForEvent('close'),
+    evidencePage.getByRole('button', { name: 'Return to open desk' }).click(),
+  ]);
   await preview.getByText(/With PC-A01: .*0 with conflicts/).waitFor();
+  await page.goto(new URL('./evidence.html#pc-a01', page.url()).href);
+  assert.equal(await page.getByRole('link', { name: 'Open Parts Counter' }).getAttribute('href'), './');
 });
 
 test('four checkout weeks show per-week and aggregate approvals with evidence in Chrome', async (t) => {
@@ -158,7 +164,10 @@ for (const width of [1280, 390]) {
         .getByRole('link', { name: 'Approval evidence' }).click(),
     ]);
     await evidencePage.getByText("the week planner's spare H-04 are separate physical copies of HUB-3").waitFor();
-    await evidencePage.close();
+    await Promise.all([
+      evidencePage.waitForEvent('close'),
+      evidencePage.getByRole('button', { name: 'Return to open desk' }).click(),
+    ]);
     await week.locator('details').last().getByText('No conflict this week.').first().waitFor();
   });
 }
