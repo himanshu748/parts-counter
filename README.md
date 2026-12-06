@@ -1,16 +1,19 @@
 # Parts Counter
 
-A shared-parts planning desk that shows when kits compete for stock.
-[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/).
-[Judge proof and limits](PROOF.md).
+A shared-parts planning desk that shows when kits compete for stock and which
+available substitutes are actually approved.
 
 **[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** ·
 [Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
-[Relate hackathon entry](https://devpost.com/software/parts-counter)
+[Relate hackathon entry](https://devpost.com/software/parts-counter) ·
+[Judge proof and limits](PROOF.md)
 
-For the planning demo, skip to the [Week planner walkthrough](#plan-a-week-in-the-browser):
-two dated bookings overlap on H-02, and the planner links Annex's alternate
-kit to approval PC-A01.
+For a one-minute judge walkthrough, open **Week planner** and click **Load judge
+week**. Two bookings overlap on H-02. Relate finds H-04 as an available swap
+for Annex under approval PC-A01, and the replay shows **0 with conflicts**
+after that swap. Then click **Compare weekly allocations** to see the same
+approach replay 100 real checkout windows against simulated stock and approvals:
+**78 → 86 approvals**. [Method and limits](docs/BIXI_REPLAY.md).
 
 Pick **Approved adapter**, reserve both items, then
 follow **Annex digitization** under Shared-stock impact. Returning the shared

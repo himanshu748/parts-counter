@@ -53,7 +53,8 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   const annex = page.locator('#week-results article').filter({ hasText: 'Annex archive · ANNEX' });
   await annex.getByText('Intake workshop: H-02').waitFor();
   await annex.getByText('A-05 + H-04 · PC-A01').waitFor();
-  assert.equal(await annex.getByRole('link', { name: 'Approval evidence' }).getAttribute('href'), './evidence.md#pc-a01');
+  const approval = annex.getByRole('link', { name: 'Approval evidence' });
+  assert.equal(await approval.getAttribute('href'), './evidence.html#pc-a01');
   const preview = page.locator('#week-swap-preview');
   assert.equal(await preview.getAttribute('aria-live'), 'polite');
   assert.equal(await preview.getAttribute('hidden'), null);
@@ -81,6 +82,9 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   assert.ok(await page.evaluate(() => [...document.styleSheets].some((sheet) => sheet.href?.endsWith('/style.css'))));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
+  await approval.click();
+  await page.getByRole('heading', { name: 'PC-A01', exact: true }).and(page.locator(':target')).waitFor();
+  await page.getByText(/not claims about real hardware/).waitFor();
 });
 
 test('four checkout weeks show per-week and aggregate approvals with evidence in Chrome', async (t) => {

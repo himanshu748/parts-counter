@@ -52,7 +52,8 @@ function request(op, value, kit) {
 }
 
 function evidence(value) {
-  if (value.startsWith('fixtures/evidence.md#')) return './' + value.slice('fixtures/'.length);
+  const fixture = /^fixtures\/evidence\.md#(pc-[a-z]\d+)$/i.exec(value);
+  if (fixture) return './evidence.html#' + fixture[1].toLowerCase();
   try {
     const link = new URL(value);
     if (['https:', 'http:'].includes(link.protocol)) return link.href;
