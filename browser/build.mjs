@@ -27,7 +27,7 @@ await writeFile(new URL('evidence.html', dist), `<!doctype html>
 <link rel="stylesheet" href="./style.css">
 <main>
   <nav aria-label="Parts Counter">
-    <a id="open-desk" href="./" hidden>Open Parts Counter</a>
+    <a id="open-desk" href="./">Open Parts Counter</a>
     <div id="return-to-desk" hidden>
       <button type="button">Return to open desk</button>
       <p>If this tab stays open, switch back to the Parts Counter tab.</p>
@@ -37,11 +37,23 @@ await writeFile(new URL('evidence.html', dist), `<!doctype html>
 </main>
 <script>
   if (new URLSearchParams(location.search).get('from') === 'desk') {
+    const openDesk = document.getElementById('open-desk');
     const section = document.getElementById('return-to-desk');
-    section.hidden = false;
-    section.querySelector('button').addEventListener('click', () => window.close());
-  } else {
-    document.getElementById('open-desk').hidden = false;
+    const updateNavigation = () => {
+      const hasOpener = Boolean(window.opener && !window.opener.closed);
+      openDesk.hidden = hasOpener;
+      section.hidden = !hasOpener;
+      return hasOpener;
+    };
+    if (updateNavigation()) {
+      const watchOpener = window.setInterval(() => {
+        if (!updateNavigation()) window.clearInterval(watchOpener);
+      }, 500);
+      section.querySelector('button').addEventListener('click', () => {
+        if (updateNavigation()) window.close();
+        else openDesk.focus();
+      });
+    }
   }
 </script>
 </html>

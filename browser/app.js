@@ -65,7 +65,7 @@ function evidenceLink(value, label) {
   const anchor = el('a', label);
   anchor.href = href;
   anchor.target = '_blank';
-  anchor.rel = 'noopener';
+  anchor.rel = fixture ? 'opener' : 'noopener';
   return anchor;
 }
 

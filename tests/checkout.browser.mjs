@@ -32,7 +32,8 @@ async function openDesk(t) {
   });
   const executablePath = process.env.CHROME_PATH;
   browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
-  const page = await browser.newPage();
+  const context = await browser.newContext();
+  const page = await context.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.getByRole('button', { name: /Reserve all listed items/ }).waitFor();
   return page;
@@ -98,6 +99,28 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   await preview.getByText(/With PC-A01: .*0 with conflicts/).waitFor();
   await page.goto(new URL('./evidence.html#pc-a01', page.url()).href);
   assert.equal(await page.getByRole('link', { name: 'Open Parts Counter' }).getAttribute('href'), './');
+  await page.goto(new URL('./evidence.html?from=desk#pc-a01', page.url()).href);
+  const openDeskLink = page.getByRole('link', { name: 'Open Parts Counter' });
+  assert.equal(await openDeskLink.getAttribute('href'), './');
+  assert.equal(await page.getByRole('button', { name: 'Return to open desk' }).count(), 0);
+  await openDeskLink.click();
+  await page.getByRole('button', { name: /Reserve all listed items/ }).waitFor();
+});
+
+test('approval evidence offers to open the desk if its opener closes', async (t) => {
+  const page = await openDesk(t);
+  const [evidencePage] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('link', { name: 'View approval PC-D01' }).click(),
+  ]);
+  const returnToDesk = evidencePage.getByRole('button', { name: 'Return to open desk' });
+  await returnToDesk.waitFor();
+  await page.close();
+  const openDeskLink = evidencePage.getByRole('link', { name: 'Open Parts Counter' });
+  await openDeskLink.waitFor();
+  assert.equal(await returnToDesk.count(), 0);
+  await openDeskLink.click();
+  await evidencePage.getByRole('button', { name: /Reserve all listed items/ }).waitFor();
 });
 
 test('four checkout weeks show per-week and aggregate approvals with evidence in Chrome', async (t) => {
