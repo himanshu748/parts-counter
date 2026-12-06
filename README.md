@@ -1,16 +1,20 @@
 # Parts Counter
 
-A shared-parts planning desk that shows when kits compete for stock.
-[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/).
-[Judge proof and limits](PROOF.md).
+A shared-parts planning desk that shows when kits compete for stock and which
+available substitutes are actually approved.
 
 **[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** ·
 [Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
-[Relate hackathon entry](https://devpost.com/software/parts-counter)
+[Relate hackathon entry](https://devpost.com/software/parts-counter) ·
+[Judge proof and limits](PROOF.md)
 
-For the planning demo, skip to the [Week planner walkthrough](#plan-a-week-in-the-browser):
-two dated bookings overlap on H-02, and the planner links Annex's alternate
-kit to approval PC-A01.
+For a one-minute judge walkthrough, open the [Week planner](https://himanshu748.github.io/parts-counter/#planner)
+and click **Load judge
+week**. Two bookings overlap on H-02. Relate finds H-04 as an available swap
+for Annex under approval PC-A01, and the replay shows **0 with conflicts**
+after that swap. Then click **Compare weekly allocations** to see the same
+approach replay 100 real checkout windows against simulated stock and approvals:
+**78 → 86 approvals**. [Method and limits](docs/BIXI_REPLAY.md).
 
 Pick **Approved adapter**, reserve both items, then
 follow **Annex digitization** under Shared-stock impact. Returning the shared
@@ -49,7 +53,8 @@ present assignments. The browser does not apply valid rows from a bad file.
 For a clean file, select **Apply stock CSV** to add the stock without
 changing approvals or reservations.
 
-To preview the Pages build locally:
+To preview the static browser desk locally, use Node.js 22+, npm, and Python
+3 from the repository root:
 
 ```sh
 npm ci && npm run build
@@ -71,17 +76,22 @@ small media digitization kits. It runs locally with Python and embedded Relate
 
 ## Start in one command
 
-From a clone, with Python 3.10+ (including `venv` and `pip`) and Bash:
+For the Python desk, with Git, Python 3.10+ (including `venv` and `pip`),
+and Bash:
 
 ```sh
+git clone https://github.com/himanshu748/parts-counter.git
+cd parts-counter
 bash setup.sh serve
 ```
 
 Open **http://127.0.0.1:8000**. First setup downloads the pinned Relate wheel;
 running the application needs no network beyond loopback. The first launch
 copies the checked-in [Relate fixture](fixtures/counter.rl) to
-`.local/counter.rl`, where your changes persist. Select a kit and click
-**Check readiness**.
+`.local/counter.rl`, where your changes persist. Select **Approved adapter**
+and click **Check readiness**: look for **Ready**, A-02, H-02, and approval
+PC-A01. Stop with Ctrl+C. To reopen the installed desk without a package
+installation step, run `.venv/bin/python -m parts_counter serve`.
 
 | Fixture kit | Expected result | Evidence / exact stock |
 | --- | --- | --- |
@@ -98,7 +108,7 @@ to bring in a real scanner model without making up an approval; see
 
 ## Bring your own data
 
-**In the browser:** expand **Import or export a catalog**. Download the current
+**In the Python desk:** expand **Import or export a catalog**. Download the current
 JSON as a template, or paste your own validated-shape JSON. Confirm replacement
 of the working catalog and its reservations. Invalid rows are reported by
 section and 1-based row; validation errors leave the existing graph unchanged.
@@ -107,6 +117,11 @@ editor, or start a new record. Use the **Active reservations** list to return a
 checkout or release a manual hold. Changes persist in the working `.rl`.
 The counter also takes CSV: use **Add stock from CSV** and paste a stock sheet
 or a Snipe-IT asset export excerpt. Existing holds and approvals are untouched.
+
+**In the static browser desk:** expand **Import or export inventory** and
+choose a JSON catalog or CSV stock sheet. Click **Check CSV / Import JSON**.
+JSON replaces the catalog and reservations; CSV previews the changes and
+requires **Apply stock CSV** before adding stock.
 
 **Via CLI** (use `--db` before the command for a separate store):
 

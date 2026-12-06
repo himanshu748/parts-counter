@@ -14,8 +14,10 @@ combination supplies USB Video Class input without an adapter.
 
 **Approved combination:** CAP-A → HUB-3 → DESK-C. **Mode:** UVC-VIDEO.
 The fixture approves this exact adapter model for this combination; another hub
-or a cable with the same connectors is not covered by this record. H-02 and
-H-03 are separate physical copies of HUB-3.
+or a cable with the same connectors is not covered by this record. H-02,
+H-03, and the week planner's spare H-04 are separate physical copies of
+HUB-3. The approval covers all three in this exact combination; stock holds
+determine which copy is available.
 
 There is deliberately no approval record for CAP-X. Similar connector shape is
 not evidence. Availability comes from the reservation graph, not these records.

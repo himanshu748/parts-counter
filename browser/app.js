@@ -51,13 +51,22 @@ function request(op, value, kit) {
   });
 }
 
-function evidence(value) {
-  if (value.startsWith('fixtures/evidence.md#')) return './' + value.slice('fixtures/'.length);
-  try {
-    const link = new URL(value);
-    if (['https:', 'http:'].includes(link.protocol)) return link.href;
-  } catch {}
-  return null;
+function evidenceLink(value, label) {
+  const fixture = /^fixtures\/evidence\.md#(pc-[a-z]\d+)$/i.exec(value);
+  let href;
+  if (fixture) href = './evidence.html?from=desk#' + fixture[1].toLowerCase();
+  else {
+    try {
+      const link = new URL(value);
+      if (['https:', 'http:'].includes(link.protocol)) href = link.href;
+    } catch {}
+  }
+  if (!href) return null;
+  const anchor = el('a', label);
+  anchor.href = href;
+  anchor.target = '_blank';
+  anchor.rel = fixture ? 'opener' : 'noopener';
+  return anchor;
 }
 
 function renderRoute(card, route, heading) {
@@ -67,9 +76,9 @@ function renderRoute(card, route, heading) {
   if (route.adapter_model) path.append(el('li', `${route.adapter_name} · ${route.adapter ?? 'not stocked'}`));
   path.append(el('li', `${route.host} → ${route.capability}`));
   card.append(path, el('p', `${route.approval} · ${route.summary}`));
-  const href = evidence(route.evidence);
-  const source = el(href ? 'a' : 'p', `Evidence: ${route.evidence}`);
-  if (href) { source.href = href; source.target = '_blank'; source.rel = 'noopener'; }
+  const link = evidenceLink(route.evidence, `View approval ${route.approval}`);
+  const source = el('p');
+  source.append(link ?? `Evidence: ${route.evidence}`);
   card.append(source);
   for (const reason of route.blocked) card.append(el('p', reason, 'blocker'));
 }
@@ -200,12 +209,8 @@ function renderBookings(results, bookings, preview) {
     const swaps = el('ul');
     for (const swap of row.swaps) {
       const item = el('li', `${[swap.capture, swap.adapter].filter(Boolean).join(' + ')} · ${swap.approval}`);
-      const link = evidence(swap.evidence);
-      if (link) {
-        const source = el('a', 'Approval evidence');
-        source.href = link;
-        item.append(' · ', source);
-      }
+      const link = evidenceLink(swap.evidence, 'Approval evidence');
+      if (link) item.append(' · ', link);
       if (preview) item.append(' · ', act(`Preview ${swap.approval} for ${row.id}`, () => preview(row.id, swap)));
       swaps.append(item);
     }
@@ -307,12 +312,8 @@ function allocationEvidence(week) {
       ? `Approved the requested ${stock(after)}: the earlier allocations no longer conflict.`
       : `Approved ${stock(after)} instead: this stocked route did not conflict with earlier allocations.`;
     const decision = el('li', `${why} Simulated approval: ${after.approval}.`);
-    const href = evidence(after.evidence);
-    if (href) {
-      const link = el('a', 'Inspect approval');
-      link.href = href;
-      decision.append(' ', link);
-    }
+    const link = evidenceLink(after.evidence, 'Inspect approval');
+    if (link) decision.append(' ', link);
     chain.append(decision);
     receipt.append(heading, el('p', `Real BIXI checkout: ${times(before)} (Montréal local time)`), chain);
     receipts.append(receipt);
@@ -320,12 +321,8 @@ function allocationEvidence(week) {
   const changes = el('ul');
   for (const row of swaps) {
     const line = el('li', `${row.id}: ${stock(row.original)} → ${stock(row)} · ${row.originalApproval === row.approval ? `Preserves ${row.approval}` : `${row.originalApproval} → approved by ${row.approval}`}`);
-    const href = evidence(row.evidence);
-    if (href) {
-      const link = el('a', 'Approval evidence');
-      link.href = href;
-      line.append(' · ', link);
-    }
+    const link = evidenceLink(row.evidence, 'Approval evidence');
+    if (link) line.append(' · ', link);
     changes.append(line);
   }
   const allocations = el('details');
