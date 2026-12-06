@@ -41,6 +41,10 @@ async function openDesk(t) {
 test('import a dated plan and inspect a conflicting booking and approved swap', async (t) => {
   const page = await openDesk(t);
   await page.setViewportSize({ width: 390, height: 844 });
+  const directEvidence = page.getByRole('link', { name: 'View approval PC-D01', exact: true });
+  const linkBox = await directEvidence.boundingBox();
+  const dateBox = await page.locator('#decision label').boundingBox();
+  assert.ok(dateBox.y - (linkBox.y + linkBox.height) >= 8);
   await page.getByText('Import or export inventory', { exact: true }).click();
   await page.getByLabel('Choose a JSON or CSV file').setInputFiles(new URL('../examples/week-stock.csv', import.meta.url).pathname);
   await page.getByRole('button', { name: 'Check CSV / Import JSON' }).click();
@@ -82,9 +86,12 @@ test('import a dated plan and inspect a conflicting booking and approved swap', 
   assert.ok(await page.evaluate(() => [...document.styleSheets].some((sheet) => sheet.href?.endsWith('/style.css'))));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.PLANNER_SCREENSHOT) await page.locator('#planner').screenshot({ path: process.env.PLANNER_SCREENSHOT });
-  await approval.click();
-  await page.getByRole('heading', { name: 'PC-A01', exact: true }).and(page.locator(':target')).waitFor();
-  await page.getByText(/not claims about real hardware/).waitFor();
+  const [evidencePage] = await Promise.all([page.waitForEvent('popup'), approval.click()]);
+  await evidencePage.getByRole('heading', { name: 'PC-A01', exact: true }).and(evidencePage.locator(':target')).waitFor();
+  await evidencePage.getByText(/not claims about real hardware/).waitFor();
+  await evidencePage.getByText("the week planner's spare H-04 are separate physical copies of HUB-3").waitFor();
+  await evidencePage.close();
+  await preview.getByText(/With PC-A01: .*0 with conflicts/).waitFor();
 });
 
 test('four checkout weeks show per-week and aggregate approvals with evidence in Chrome', async (t) => {
@@ -145,6 +152,14 @@ for (const width of [1280, 390]) {
     assert.equal(await page.locator('#week-results article').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.FEATURE_SCREENSHOTS) await week.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-judge-week-${width}.png` });
+    const [evidencePage] = await Promise.all([
+      page.waitForEvent('popup'),
+      week.locator('article').filter({ hasText: 'Annex archive' })
+        .getByRole('link', { name: 'Approval evidence' }).click(),
+    ]);
+    await evidencePage.getByText("the week planner's spare H-04 are separate physical copies of HUB-3").waitFor();
+    await evidencePage.close();
+    await week.locator('details').last().getByText('No conflict this week.').first().waitFor();
   });
 }
 
