@@ -49,3 +49,21 @@ article { border: 1px solid #b7d2c5; border-left: .35rem solid #277353; padding:
 .checkout-holds ul { padding-left: 1.25rem; }
 footer { padding-top: 1rem; }
 @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+#graph-panel { margin-top: 1rem; }
+#kit-graph { overflow-x: auto; }
+.kit-graph { min-width: 640px; max-width: 100%; height: auto; display: block; }
+.kit-graph .edge line { stroke: #7d9693; stroke-width: 1.4; }
+.kit-graph .edge-head { fill: #7d9693; }
+.kit-graph .edge text { font-size: 9px; fill: #4a5f5c; }
+.kit-graph .node rect { fill: #edf8f1; stroke: #277353; stroke-width: 1.2; }
+.kit-graph .label-approval rect { fill: #eef1fb; stroke: #3d5a99; }
+.kit-graph .label-model rect, .kit-graph .label-capability rect { fill: #f6f3ea; stroke: #8a7a3d; }
+.kit-graph .label-reservation rect { fill: #fff2e5; stroke: #ad5b32; }
+.kit-graph .node.held rect { stroke: #ad5b32; stroke-width: 2.5; stroke-dasharray: 4 2; }
+.kit-graph .node.selected rect { stroke-width: 3; fill: #d7efe2; }
+.kit-graph .node-label { font-size: 9px; fill: #4a5f5c; text-transform: uppercase; letter-spacing: .04em; }
+.kit-graph .node-id { font-size: 12px; font-weight: 700; fill: #122927; }
+#graph-query pre { background: #f4f7f6; padding: .6rem; border-radius: .4rem; overflow-x: auto; font-size: .8rem; }
+#graph-query table { border-collapse: collapse; font-size: .8rem; width: 100%; }
+#graph-query th, #graph-query td { border-bottom: 1px solid #d0dddd; padding: .25rem .4rem; text-align: left; }
+.graph-legend { font-size: .85rem; color: #4a5f5c; }

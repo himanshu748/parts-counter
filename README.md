@@ -36,6 +36,52 @@ available substitutes are actually approved.
   and documentation (see [Originality, AI use, and license](#originality-ai-use-and-license)).
 - **License:** [MIT](LICENSE).
 
+## How it uses Relate
+
+- **Mode: single file.** The Python desk opens one `.rl` file with embedded
+  `relate-db` 1.4.0. The browser desk runs the same Cypher in Relate WASM 1.4.0
+  and keeps its copy in browser-private storage (OPFS), or in memory when OPFS
+  is unavailable.
+- **Why this mode:** a lending desk needs one durable record it can copy, back
+  up and hand to a judge. The decision, the `HOLDS` writes and the audit event
+  for a checkout share one transaction in that file, so the inventory and its
+  history cannot drift apart. A directory of notes would split that record,
+  and an in-memory graph would lose every hold when the desk closes.
+- **What the graph models:** kits, their host and required mode, the physical
+  items they stock, each item's model, approval records that connect a capture
+  model (and an optional adapter model) to a host and mode, and reservations
+  that `HOLDS` items. Full shape in [What connects to what](#what-connects-to-what).
+- **See the graph:** the browser desk's **Graph around this kit** panel draws
+  the selected kit's neighbourhood from Relate rows, marks held items, and
+  shows other kits that share an item. **Show the Cypher and rows** prints the
+  [neighbourhood query](parts_counter/queries/neighborhood.cypher) and the
+  [decision query](parts_counter/queries/approvals.cypher) with the rows Relate
+  returned for that kit.
+
+  ![The browser desk's graph panel for the kit whose adapter H-03 is held by a reservation](docs/browser-graph.png)
+
+## Where the data lives
+
+- [`fixtures/counter.rl`](fixtures/counter.rl): the checked-in single-file
+  Relate store, readable with `relate.connect("fixtures/counter.rl", read_only=True)`.
+  Its readable source is [`fixtures/catalog.json`](fixtures/catalog.json), and
+  `.venv/bin/python -m parts_counter.seed .local/rebuilt.rl` rebuilds it.
+- `.local/counter.rl`: the working copy the Python desk creates on first run.
+  Your checkouts, returns and audit history persist here.
+- Browser desk: OPFS store `parts-counter-v1` in your browser profile. Use
+  **Export catalog** to keep a copy.
+
+## Who it is for, and what is not known
+
+The intended user is a single operator at an equipment-lending desk that lends
+small media-digitization kits from shared stock. The project has not been
+tried by a lending desk, and we have no user counts or field results. The
+bundled approval records are synthetic and do not certify real hardware. In
+the BIXI replay only the checkout and return times are real; the kits, stock
+and approvals are simulated. What the code does show is the mechanism: a
+kit is **Ready** only when an approval connects its exact host, mode and
+capture model *and* every listed physical item is free.
+
 For a one-minute judge walkthrough, open the [Week planner](https://himanshu748.github.io/parts-counter/#planner)
 and click **Load judge
 week**. Two bookings overlap on H-02. Relate finds H-04 as an available swap
@@ -291,7 +337,7 @@ not history; back up the closed `.rl` to keep both.
 .venv/bin/python -m parts_counter.seed .local/rebuilt.rl
 ```
 
-For the browser desk, run `npm test` and `npm run build && npm run test:browser`.
+For the browser desk, run `npm ci`, then `npm test` and `npm run build && npm run test:browser`.
 The latter uses installed Google Chrome; set `CHROME_PATH` if Chrome is not
 installed in its standard location.
 
