@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Parts Counter · Browser desk</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./style.css">
 <script type="module" src="./app.js"></script>
 <header>
@@ -39,6 +40,16 @@
       </details>
     </section>
   </div>
+  <section id="graph-panel" aria-labelledby="graph-title">
+    <small>RELATE · CONNECTED CONTEXT</small>
+    <h2 id="graph-title">Graph around this kit</h2>
+    <p>Drawn from rows Relate returns for the selected kit: its host, required mode and stocked items, each item's model, the approvals for this host, active holds, and other kits that share an item. A missing <code>FOR_PART</code> link is why a kit reads <em>Compatibility unknown</em>.</p>
+    <div id="kit-graph" aria-live="polite"><p>Loading graph…</p></div>
+    <details id="graph-cypher">
+      <summary>Show the Cypher and rows</summary>
+      <div id="graph-query"></div>
+    </details>
+  </section>
   <section id="planner" aria-labelledby="planner-title">
     <small>RELATE · PLANNING VIEW</small>
     <h2 id="planner-title">Week planner</h2>

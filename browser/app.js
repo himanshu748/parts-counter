@@ -1,4 +1,5 @@
 import { checkoutTimeline, recoveryReceipts, summarizeWeek, summarizeWeeks } from './bixi.js';
+import { layoutGraph, renderGraphSvg } from './graph.js';
 
 const $ = (id) => document.getElementById(id);
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -159,6 +160,51 @@ function render({ kits, selected, reservations, decision, persistent }) {
   } else card.append(el('p', 'No approval connects this host, capability, and stocked capture model.'));
   card.append(act('Download current readiness receipt', () => perform('readiness')));
   $('decision').replaceChildren(card);
+}
+
+function rowsTable(rows) {
+  if (!rows.length) return el('p', 'Relate returned no rows.');
+  const columns = Object.keys(rows[0]);
+  const table = el('table');
+  const head = el('tr');
+  for (const column of columns) head.append(el('th', column));
+  table.append(head);
+  for (const row of rows) {
+    const line = el('tr');
+    for (const column of columns) line.append(el('td', row[column] == null ? '' : String(row[column])));
+    table.append(line);
+  }
+  return table;
+}
+
+async function showGraph(kit) {
+  if (!kit) {
+    $('kit-graph').replaceChildren(el('p', 'No kit selected.'));
+    $('graph-query').replaceChildren();
+    return;
+  }
+  try {
+    const graph = await request('graph', undefined, kit);
+    if ($('kit').value !== kit) return;
+    const layout = layoutGraph(graph);
+    const held = graph.nodes.filter((n) => n.held).map((n) => n.id);
+    $('kit-graph').replaceChildren(
+      renderGraphSvg(document, layout),
+      el('p', `${graph.nodes.length} nodes and ${graph.edges.length} relationships from ${graph.rows.length} Relate rows.` +
+        (held.length ? ` Dashed outline: held by a reservation (${held.join(', ')}).` : ''), 'graph-legend'),
+    );
+    $('graph-query').replaceChildren(
+      el('h3', 'Neighbourhood query'),
+      el('pre', graph.cypher.trim()),
+      el('p', `Parameters: ${JSON.stringify(graph.params)}`),
+      rowsTable(graph.rows),
+      el('h3', 'Decision query (approved routes for this kit)'),
+      el('pre', graph.decision.cypher.trim()),
+      rowsTable(graph.decision.rows),
+    );
+  } catch (error) {
+    $('kit-graph').replaceChildren(el('p', `Graph unavailable: ${error.message}`));
+  }
 }
 
 function showStockReport(report, text) {
@@ -424,6 +470,7 @@ async function perform(op = 'view', value, kit = $('kit').value) {
     } else {
       render(result);
       canUseDesk = true;
+      await showGraph(result.selected?.id);
       $('notice').textContent = result.message ?? '';
       if (op === 'csv' || op === 'json' || op === 'reset') showStockReport(null);
       renderWeek(await request('week', $('week-start').value));

@@ -3,12 +3,13 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initSync, RelateDb } from '@relate/relate-wasm';
 import { desk } from '../browser/desk.js';
+import { layoutGraph } from '../browser/graph.js';
 import { bixiLoans, bixiWeeks, recoveryReceipts, summarizeWeek, summarizeWeeks } from '../browser/bixi.js';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 initSync({ module: await readFile(new URL(import.meta.resolve('@relate/relate-wasm/relate_bg.wasm'))) });
 const sample = JSON.parse(await read('fixtures/catalog.json'));
-const queries = Object.fromEntries(await Promise.all(['approvals', 'adapters', 'contention'].map(async (k) =>
+const queries = Object.fromEntries(await Promise.all(['approvals', 'adapters', 'contention', 'neighborhood'].map(async (k) =>
   [k, await read(`parts_counter/queries/${k}.cypher`)])));
 
 function fixture(today) {
@@ -344,4 +345,37 @@ test('JSON and CSV import are generic and invalid rows leave the previous catalo
     assert.ok(counter.snapshot().Item.some(({ id }) => id === 'extra, two'));
     assert.equal(counter.check(kit.id).status, 'unknown');
   } finally { db.free(); }
+});
+
+test('the kit graph shows the relationships behind each decision, straight from Relate rows', () => {
+  const { db, counter } = fixture();
+  try {
+    const annex = counter.graph('ANNEX');
+    const has = (source, rel, target) => annex.edges.some((e) => e.source === source && e.rel === rel && e.target === target);
+    assert.ok(has('Kit:ANNEX', 'STOCKED_WITH', 'Item:H-02'));
+    assert.ok(has('Item:H-02', 'INSTANCE_OF', 'Model:HUB-3'));
+    assert.ok(has('Approval:PC-A01', 'NEEDS_ADAPTER', 'Model:HUB-3'));
+    assert.ok(has('Kit:ADAPTER', 'STOCKED_WITH', 'Item:H-02'), 'shared stock appears as a second kit on the same item');
+    assert.equal(annex.edges.length, new Set(annex.edges.map((e) => `${e.source}|${e.rel}|${e.target}`)).size);
+    assert.deepEqual(annex.decision.rows, counter.graph('ANNEX').decision.rows);
+    assert.ok(annex.decision.rows.some((row) => row.approval === 'PC-A01'));
+
+    const held = counter.graph('HELD');
+    assert.ok(held.edges.some((e) => e.rel === 'HOLDS'), 'an active hold is drawn as a HOLDS edge');
+    assert.ok(held.nodes.some((n) => n.held));
+
+    const unknown = counter.graph('UNKNOWN');
+    assert.equal(unknown.decision.rows.length, 0, 'no approval connects the unverified kit');
+    assert.ok(unknown.edges.some((e) => e.source === 'Kit:UNKNOWN' && e.rel === 'STOCKED_WITH'));
+
+    const layout = layoutGraph(annex);
+    assert.equal(layout.nodes.length, annex.nodes.length);
+    assert.equal(layout.edges.length, annex.edges.length);
+    const selected = layout.nodes.find((n) => n.selected);
+    assert.equal(selected.key, 'Kit:ANNEX');
+    assert.equal(selected.x, Math.min(...layout.nodes.map((n) => n.x)));
+    assert.ok(layout.nodes.every((n) => n.x + layout.nodeSize.width <= layout.width && n.y + layout.nodeSize.height <= layout.height));
+  } finally {
+    db.free();
+  }
 });

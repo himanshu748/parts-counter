@@ -286,3 +286,28 @@ test('a stock CSV preview reports each bad row and applies only after confirmati
   await decision.getByText('Ready', { exact: true }).waitFor();
   await page.locator('#reservations').getByText(/loan-ADAPTER/).waitFor();
 });
+
+for (const width of [1280, 390]) {
+  test(`the kit graph and its Cypher are explorable at ${width}px`, async (t) => {
+    const page = await openDesk(t);
+    const missing = [];
+    page.on('response', (response) => { if (response.status() >= 400) missing.push(response.url()); });
+    await page.setViewportSize({ width, height: 844 });
+    const panel = page.locator('#graph-panel');
+    await panel.locator('svg.kit-graph').waitFor();
+    await page.locator('#kit').selectOption('ANNEX');
+    await panel.locator('.node.selected').filter({ hasText: 'ANNEX' }).waitFor();
+    await panel.locator('.node').filter({ hasText: 'PC-A01' }).waitFor();
+    await panel.locator('.node.label-kit').filter({ hasText: 'ADAPTER' }).waitFor();
+    await page.locator('#kit').selectOption('HELD');
+    await panel.locator('.node.held').first().waitFor();
+    await panel.locator('.edge.rel-holds').first().waitFor();
+    await panel.getByText('Show the Cypher and rows').click();
+    await panel.getByRole('heading', { name: 'Neighbourhood query' }).waitFor();
+    await panel.getByRole('heading', { name: /Decision query/ }).waitFor();
+    assert.ok(await panel.locator('#graph-query table').count() >= 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.FEATURE_SCREENSHOTS) await panel.screenshot({ path: `${process.env.FEATURE_SCREENSHOTS}/parts-graph-${width}.png` });
+    assert.deepEqual(missing, []);
+  });
+}

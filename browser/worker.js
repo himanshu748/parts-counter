@@ -95,6 +95,9 @@ self.onmessage = ({ data }) => {
       else if (op === 'export') {
         self.postMessage({ id, result: counter.snapshot() });
         return;
+      } else if (op === 'graph') {
+        self.postMessage({ id, result: counter.graph(kit) });
+        return;
       } else if (op === 'readiness') {
         self.postMessage({ id, result: counter.readinessReceipt(kit) });
         return;

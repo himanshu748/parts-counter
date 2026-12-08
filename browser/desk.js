@@ -288,6 +288,40 @@ export function desk(db, queries, today = localDate) {
     return { kits, selected, reservations, decision: selected ? check(selected.id) : null };
   }
 
+  /** The selected kit's neighbourhood as Relate returns it, plus the decision query and its rows. */
+  function graph(kit) {
+    if (!queries.neighborhood) throw new Error('The neighbourhood query is not loaded.');
+    const params = { kit };
+    const rows = run(queries.neighborhood, params);
+    const nodes = new Map();
+    const edges = [];
+    const seen = new Set();
+    const node = (id, label, name) => {
+      const key = `${label}:${id}`;
+      if (!nodes.has(key)) nodes.set(key, { key, id, label, name });
+      return key;
+    };
+    for (const row of rows) {
+      const source = node(row.source, row.source_label, row.source_name);
+      const target = node(row.target, row.target_label, row.target_name);
+      const key = `${source}|${row.rel}|${target}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      edges.push({ source, rel: row.rel, target });
+    }
+    const held = new Set(edges.filter(({ rel }) => rel === 'HOLDS').map(({ target }) => target));
+    return {
+      kit,
+      cypher: queries.neighborhood,
+      params,
+      rows,
+      nodes: [...nodes.values()].map((n) => ({ ...n, held: held.has(n.key) }))
+        .sort((a, b) => order(a.label, b.label) || order(a.id, b.id)),
+      edges,
+      decision: { cypher: queries.approvals, params, rows: run(queries.approvals, params) },
+    };
+  }
+
   function readinessReceipt(kit) {
     const selected = run('MATCH (k:Kit {id: $kit}) RETURN k.id AS id, k.name AS name', { kit })[0];
     if (!selected) throw new Error('No such kit.');
@@ -310,7 +344,7 @@ export function desk(db, queries, today = localDate) {
 
   return {
     seeded: () => Boolean(run('MATCH (:BrowserDesk) RETURN 1 AS present').length),
-    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, importBookings, week, previewSwap, compareWeek,
+    replace, snapshot, check, checkout, release, previewReturn, view, readinessReceipt, graph, importBookings, week, previewSwap, compareWeek,
     importStock: (text) => replace(addStock(text, snapshot()), bookings()),
     previewStock(text) {
       const { catalog: _, ...report } = stockImportPlan(text, snapshot());
