@@ -1,7 +1,11 @@
 # Parts Counter
 
-A shared-parts planning desk that shows when kits compete for stock and which
-available substitutes are actually approved.
+For the person at an equipment-lending desk who has to say yes or no before a
+kit goes out. A bin of look-alike parts hides two mistakes: an adapter that was
+never approved for that setup, and an approved adapter that another kit is
+already holding. Parts Counter checks both in a Relate graph, suggests approved
+substitutes when kits compete for the same stock, and reserves the whole kit or
+nothing.
 
 **[Open the zero-install browser desk](https://himanshu748.github.io/parts-counter/)** ·
 [Watch the 1:55 demo](https://youtu.be/NPQqKiMxpqk) ·
