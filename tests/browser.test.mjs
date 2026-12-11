@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initSync, RelateDb } from '@relate/relate-wasm';
 import { desk } from '../browser/desk.js';
-import { layoutGraph } from '../browser/graph.js';
+import { edgeSegments, layoutGraph, placeEdgeLabels } from '../browser/graph.js';
 import { bixiLoans, bixiWeeks, recoveryReceipts, summarizeWeek, summarizeWeeks } from '../browser/bixi.js';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
@@ -377,5 +377,31 @@ test('the kit graph shows the relationships behind each decision, straight from 
     assert.ok(layout.nodes.every((n) => n.x + layout.nodeSize.width <= layout.width && n.y + layout.nodeSize.height <= layout.height));
   } finally {
     db.free();
+  }
+});
+
+test('relationship labels do not sit on top of each other where approval edges meet', () => {
+  const n = (label, id) => ({ key: `${label}:${id}`, label, id, name: id });
+  const e = (source, rel, target) => ({ source, rel, target });
+  const layout = layoutGraph({
+    kit: 'DIRECT',
+    nodes: [n('Kit', 'DIRECT'), n('Item', 'C-01'), n('Capability', 'UVC-VIDEO'), n('Model', 'CAP-A'), n('Model', 'CAP-C'),
+      n('Model', 'DESK-C'), n('Model', 'HUB-3'), n('Approval', 'PC-A01'), n('Approval', 'PC-D01')],
+    edges: [e('Kit:DIRECT', 'STOCKED_WITH', 'Item:C-01'), e('Kit:DIRECT', 'HAS_HOST', 'Model:DESK-C'),
+      e('Kit:DIRECT', 'REQUIRES', 'Capability:UVC-VIDEO'), e('Item:C-01', 'INSTANCE_OF', 'Model:CAP-C'),
+      e('Approval:PC-A01', 'FOR_PART', 'Model:CAP-A'), e('Approval:PC-A01', 'FOR_HOST', 'Model:DESK-C'),
+      e('Approval:PC-A01', 'PROVIDES', 'Capability:UVC-VIDEO'), e('Approval:PC-A01', 'NEEDS_ADAPTER', 'Model:HUB-3'),
+      e('Approval:PC-D01', 'FOR_PART', 'Model:CAP-C'), e('Approval:PC-D01', 'FOR_HOST', 'Model:DESK-C'),
+      e('Approval:PC-D01', 'PROVIDES', 'Capability:UVC-VIDEO')],
+  });
+  const segments = edgeSegments(layout);
+  const labels = placeEdgeLabels(segments);
+  assert.equal(labels.length, segments.length);
+  const boxes = labels.map((l, i) => ({ ...l, w: segments[i].rel.length * 5.6 + 4, h: 10 }));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const clash = Math.abs(boxes[i].x - boxes[j].x) * 2 < boxes[i].w + boxes[j].w && Math.abs(boxes[i].y - boxes[j].y) * 2 < boxes[i].h + boxes[j].h;
+      assert.ok(!clash, `${segments[i].rel} and ${segments[j].rel} labels overlap`);
+    }
   }
 });
