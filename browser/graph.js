@@ -30,6 +30,39 @@ export function layoutGraph({ kit, nodes, edges }) {
   };
 }
 
+/** Line endpoints for each edge: node side to node side, or top/bottom within a column. */
+export function edgeSegments(layout) {
+  const { width: w, height: h } = layout.nodeSize;
+  return layout.edges.map(({ from, to, rel }) => {
+    const forward = from.x <= to.x;
+    const x1 = from.x + (from.x === to.x ? w / 2 : forward ? w : 0);
+    const x2 = to.x + (from.x === to.x ? w / 2 : forward ? 0 : w);
+    const y1 = from.y + (from.x === to.x ? (from.y < to.y ? h : 0) : h / 2);
+    const y2 = to.y + (from.x === to.x ? (from.y < to.y ? 0 : h) : h / 2);
+    return { from, to, rel, x1, y1, x2, y2 };
+  });
+}
+
+const LABEL_CHAR_W = 5.6; // 9px uppercase edge labels
+const LABEL_H = 10;
+const LABEL_STOPS = [0.5, 0.35, 0.65, 0.25, 0.75, 0.42, 0.58, 0.18, 0.82];
+
+/**
+ * Pick a point along each edge for its relationship label so labels do not sit
+ * on top of each other where several edges meet. Falls back to the midpoint.
+ */
+export function placeEdgeLabels(segments) {
+  const boxes = [];
+  const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
+  return segments.map(({ rel, x1, y1, x2, y2 }) => {
+    const w = rel.length * LABEL_CHAR_W + 4;
+    const at = (t) => ({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t - 3, w, h: LABEL_H });
+    const box = LABEL_STOPS.map(at).find((b) => !boxes.some((o) => overlaps(b, o))) ?? at(0.5);
+    boxes.push(box);
+    return { x: Math.round(box.x * 10) / 10, y: Math.round(box.y * 10) / 10 };
+  });
+}
+
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** Draw a layout as an accessible SVG. Each node has a tooltip with its label and name. */
@@ -49,17 +82,15 @@ export function renderGraphSvg(doc, layout) {
   marker.append(make('path', { d: 'M0,0 L10,5 L0,10 z', class: 'edge-head' }));
   defs.append(marker);
   svg.append(defs);
-  for (const { from, to, rel } of layout.edges) {
-    const forward = from.x <= to.x;
-    const x1 = from.x + (from.x === to.x ? w / 2 : forward ? w : 0);
-    const x2 = to.x + (from.x === to.x ? w / 2 : forward ? 0 : w);
-    const y1 = from.y + (from.x === to.x ? (from.y < to.y ? h : 0) : h / 2);
-    const y2 = to.y + (from.x === to.x ? (from.y < to.y ? 0 : h) : h / 2);
+  const segments = edgeSegments(layout);
+  const labels = placeEdgeLabels(segments);
+  segments.forEach(({ from, to, rel, x1, y1, x2, y2 }, i) => {
     const group = make('g', { class: `edge rel-${rel.toLowerCase()}` });
+    group.append(make('title', {}, `${from.label} ${from.id} -[:${rel}]-> ${to.label} ${to.id}`));
     group.append(make('line', { x1, y1, x2, y2, 'marker-end': 'url(#arrow)' }));
-    group.append(make('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 3, 'text-anchor': 'middle' }, rel));
+    group.append(make('text', { x: labels[i].x, y: labels[i].y, 'text-anchor': 'middle' }, rel));
     svg.append(group);
-  }
+  });
   for (const n of layout.nodes) {
     const group = make('g', { class: `node label-${n.label.toLowerCase()}${n.selected ? ' selected' : ''}${n.held ? ' held' : ''}`, transform: `translate(${n.x},${n.y})` });
     group.append(make('title', {}, `${n.label} ${n.id}${n.name && n.name !== n.id ? ': ' + n.name : ''}${n.held ? ' (held by a reservation)' : ''}`));
