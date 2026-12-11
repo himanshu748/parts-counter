@@ -43,23 +43,38 @@ export function edgeSegments(layout) {
   });
 }
 
-const LABEL_CHAR_W = 5.6; // 9px uppercase edge labels
+const LABEL_CHAR_W = 6.2; // 9px uppercase edge labels, measured with a little room to spare
 const LABEL_H = 10;
-const LABEL_STOPS = [0.5, 0.35, 0.65, 0.25, 0.75, 0.42, 0.58, 0.18, 0.82];
+// Points along an edge to try, nearest the middle first: 0.5, 0.47, 0.53, ... out to 0.08 and 0.92.
+const LABEL_STOPS = Array.from({ length: 29 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.03);
 
 /**
  * Pick a point along each edge for its relationship label so labels do not sit
- * on top of each other where several edges meet. Falls back to the midpoint.
+ * on top of each other, or under a node box, where several edges meet.
+ * When no point is fully clear, the label goes where it covers the least.
  */
-export function placeEdgeLabels(segments) {
+export function placeEdgeLabels(segments, nodes = [], nodeSize = { width: 0, height: 0 }) {
+  const area = (a, b) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y));
+  const pad = 4;
+  const obstacles = nodes.map((n) => ({ x: n.x + nodeSize.width / 2, y: n.y + nodeSize.height / 2, w: nodeSize.width + pad, h: nodeSize.height + pad }));
   const boxes = [];
-  const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.w + b.w && Math.abs(a.y - b.y) * 2 < a.h + b.h;
   return segments.map(({ rel, x1, y1, x2, y2 }) => {
     const w = rel.length * LABEL_CHAR_W + 4;
-    const at = (t) => ({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t - 3, w, h: LABEL_H });
-    const box = LABEL_STOPS.map(at).find((b) => !boxes.some((o) => overlaps(b, o))) ?? at(0.5);
-    boxes.push(box);
-    return { x: Math.round(box.x * 10) / 10, y: Math.round(box.y * 10) / 10 };
+    // y is the text baseline: just above the line first, then just below it.
+    // Boxes are centred on the glyphs, about 3.5 units above the baseline.
+    const at = (t, dy) => ({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t + dy - 3.5, w, h: LABEL_H });
+    const cost = (b) => [...boxes, ...obstacles].reduce((sum, o) => sum + area(b, o), 0);
+    let best = null;
+    search: for (const dy of [-3, 10]) {
+      for (const t of LABEL_STOPS) {
+        const b = at(t, dy);
+        const c = cost(b);
+        if (best === null || c < best.c) best = { b, c };
+        if (c === 0) break search;
+      }
+    }
+    boxes.push(best.b);
+    return { x: Math.round(best.b.x * 10) / 10, y: Math.round((best.b.y + 3.5) * 10) / 10 };
   });
 }
 
@@ -83,13 +98,19 @@ export function renderGraphSvg(doc, layout) {
   defs.append(marker);
   svg.append(defs);
   const segments = edgeSegments(layout);
-  const labels = placeEdgeLabels(segments);
+  const labels = placeEdgeLabels(segments, layout.nodes, layout.nodeSize);
+  // Lines go under the nodes; their labels go in a layer above them so a node never hides one.
+  const labelLayer = make('g', { class: 'edge-labels' });
   segments.forEach(({ from, to, rel, x1, y1, x2, y2 }, i) => {
+    const title = `${from.label} ${from.id} -[:${rel}]-> ${to.label} ${to.id}`;
     const group = make('g', { class: `edge rel-${rel.toLowerCase()}` });
-    group.append(make('title', {}, `${from.label} ${from.id} -[:${rel}]-> ${to.label} ${to.id}`));
+    group.append(make('title', {}, title));
     group.append(make('line', { x1, y1, x2, y2, 'marker-end': 'url(#arrow)' }));
-    group.append(make('text', { x: labels[i].x, y: labels[i].y, 'text-anchor': 'middle' }, rel));
     svg.append(group);
+    const label = make('g', { class: `edge rel-${rel.toLowerCase()}` });
+    label.append(make('title', {}, title));
+    label.append(make('text', { x: labels[i].x, y: labels[i].y, 'text-anchor': 'middle' }, rel));
+    labelLayer.append(label);
   });
   for (const n of layout.nodes) {
     const group = make('g', { class: `node label-${n.label.toLowerCase()}${n.selected ? ' selected' : ''}${n.held ? ' held' : ''}`, transform: `translate(${n.x},${n.y})` });
@@ -99,5 +120,6 @@ export function renderGraphSvg(doc, layout) {
     group.append(make('text', { x: 8, y: 28, class: 'node-id' }, n.id.length > 20 ? n.id.slice(0, 19) + '…' : n.id));
     svg.append(group);
   }
+  svg.append(labelLayer);
   return svg;
 }

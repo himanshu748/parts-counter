@@ -380,7 +380,7 @@ test('the kit graph shows the relationships behind each decision, straight from 
   }
 });
 
-test('relationship labels do not sit on top of each other where approval edges meet', () => {
+test('relationship labels stay clear of each other and of node boxes where approval edges meet', () => {
   const n = (label, id) => ({ key: `${label}:${id}`, label, id, name: id });
   const e = (source, rel, target) => ({ source, rel, target });
   const layout = layoutGraph({
@@ -395,9 +395,18 @@ test('relationship labels do not sit on top of each other where approval edges m
       e('Approval:PC-D01', 'PROVIDES', 'Capability:UVC-VIDEO')],
   });
   const segments = edgeSegments(layout);
-  const labels = placeEdgeLabels(segments);
+  const labels = placeEdgeLabels(segments, layout.nodes, layout.nodeSize);
   assert.equal(labels.length, segments.length);
-  const boxes = labels.map((l, i) => ({ ...l, w: segments[i].rel.length * 5.6 + 4, h: 10 }));
+  const boxes = labels.map((l, i) => ({ x: l.x, y: l.y - 3.5, w: segments[i].rel.length * 6.2 + 4, h: 10 }));
+  const { width: nw, height: nh } = layout.nodeSize;
+  for (const [i, b] of boxes.entries()) {
+    // A label wider than the gap its edge crosses cannot clear both nodes; it is drawn above them instead.
+    if (Math.abs(segments[i].x2 - segments[i].x1) < b.w) continue;
+    for (const node of layout.nodes) {
+      const under = Math.abs(b.x - (node.x + nw / 2)) * 2 < b.w + nw && Math.abs(b.y - (node.y + nh / 2)) * 2 < b.h + nh;
+      assert.ok(!under, `${segments[i].rel} label sits under ${node.label} ${node.id}`);
+    }
+  }
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const clash = Math.abs(boxes[i].x - boxes[j].x) * 2 < boxes[i].w + boxes[j].w && Math.abs(boxes[i].y - boxes[j].y) * 2 < boxes[i].h + boxes[j].h;
