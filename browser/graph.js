@@ -103,7 +103,7 @@ export function renderGraphSvg(doc, layout) {
   const labelLayer = make('g', { class: 'edge-labels' });
   segments.forEach(({ from, to, rel, x1, y1, x2, y2 }, i) => {
     const title = `${from.label} ${from.id} -[:${rel}]-> ${to.label} ${to.id}`;
-    const group = make('g', { class: `edge rel-${rel.toLowerCase()}` });
+    const group = make('g', { class: `edge-line rel-${rel.toLowerCase()}` });
     group.append(make('title', {}, title));
     group.append(make('line', { x1, y1, x2, y2, 'marker-end': 'url(#arrow)' }));
     svg.append(group);

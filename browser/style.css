@@ -52,7 +52,7 @@ footer { padding-top: 1rem; }
 #graph-panel { margin-top: 1rem; }
 #kit-graph { overflow-x: auto; }
 .kit-graph { min-width: 640px; max-width: 100%; height: auto; display: block; }
-.kit-graph .edge line { stroke: #7d9693; stroke-width: 1.4; }
+.kit-graph .edge-line line { stroke: #7d9693; stroke-width: 1.4; }
 .kit-graph .edge-head { fill: #7d9693; }
 .kit-graph .edge text { font-size: 9px; fill: #4a5f5c; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .kit-graph .node rect { fill: #edf8f1; stroke: #277353; stroke-width: 1.2; }
